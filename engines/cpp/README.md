@@ -12,66 +12,79 @@ Edit `src/` in place. Git history is the record of how the engine changed. When 
 
 Each major version gets a magic-themed name, and the first letter continues in alphabetical order. The number after `-v` is the subversion, so `cantrip-v3` is the third subversion of cantrip. The tag and the binary use that same name. Names that start with `cpp-` are older engines and are not part of this scheme.
 
-`arcane`, `black-magic`, and `cantrip` are already in use. A spare is an unused alternative for that letter.
+`arcane`, `black-magic`, and `cantrip` are already in use.
 
-| Letter | Name           | Spare         |
-| ------ | -------------- | ------------- |
-| A      | `arcane`       | —             |
-| B      | `black-magic`  | —             |
-| C      | `cantrip`      | —             |
-| D      | `dumbledore`   | —             |
-| E      | `eldritch`     | `evocation`   |
-| F      | `freya`        | —             |
-| G      | `ganymede`     | `grimoire`    |
-| H      | `helios`       | —             |
-| I      | `icarus`       | —             |
-| J      | `jinx`         | —             |
-| K      | `kalliope`     | —             |
-| L      | `labyrinth`    | —             |
-| M      | `mage`         | —             |
-| N      | `necromancer`  | —             |
-| O      | `oracle`       | `omen`        |
-| P      | `philosopher`  | —             |
-| Q      | `quetzalcoatl` | —             |
-| R      | `rune`         | `ritual`      |
-| S      | `sigil`        | `scrying`     |
-| T      | `talisman`     | `thaumaturgy` |
-| U      | `umbra`        | `unction`     |
-| V      | `veil`         | `vatic`       |
-| W      | `warloc`       | —             |
-| X      | `xylomancy`    | `xenoglossy`  |
-| Y      | `yarrow`       | `yew`         |
-| Z      | `zodiac`       | `zener`       |
+| Letter | Name           |
+| ------ | -------------- |
+| A      | `arcane`       |
+| B      | `black-magic`  |
+| C      | `cantrip`      |
+| D      | `dumbledore`   |
+| E      | `eldritch`     |
+| F      | `freya`        |
+| G      | `ganymede`     |
+| H      | `helios`       |
+| I      | `icarus`       |
+| J      | `jinx`         |
+| K      | `kalliope`     |
+| L      | `labyrinth`    |
+| M      | `mage`         |
+| N      | `necromancer`  |
+| O      | `oracle`       |
+| P      | `philosopher`  |
+| Q      | `quetzalcoatl` |
+| R      | `rune`         |
+| S      | `sigil`        |
+| T      | `talisman`     |
+| U      | `umbra`        |
+| V      | `veil`         |
+| W      | `warloc`       |
+| X      | `xylomancy`    |
+| Y      | `yarrow`       |
+| Z      | `zodiac`       |
 
 ### Freeze a version
 
-From the repo root, with a clean tree. A Release build is `-O3 -DNDEBUG -march=native` with link-time optimization. Those flags come from `CMakeLists.txt`.
+From the repo root, with a clean tree. A Release build is `-O3 -DNDEBUG -march=native` with link-time optimization. Those flags come from `CMakeLists.txt`. The binary is `chess_engine`. `<name>` is the version name, such as `jinx-v1`. The copy in `releases/` uses that same name.
 
 ```bash
-git tag cpp-v1
+git tag <name>
 cmake -S engines/cpp -B engines/cpp/build -DCMAKE_BUILD_TYPE=Release
 cmake --build engines/cpp/build
-cp engines/cpp/build/chess_engine engines/cpp/releases/cpp-v1
+cp engines/cpp/build/chess_engine engines/cpp/releases/<name>
 ```
 
-The CMake target name may differ once the project exists. Copy whatever binary the build produces, and name the copy after the tag.
+Confirm the compile or link line contains both `-march=native` and `-flto`. `cmake --build engines/cpp/build -v` prints it. If the build directory was configured before those flags were in `CMakeLists.txt`, reconfigure and build with `--clean-first` once, then check the line again.
 
-To rebuild a binary you deleted:
+`uci` must print `uciok`:
 
 ```bash
-git worktree add /tmp/cpp-v1 cpp-v1
-cmake -S /tmp/cpp-v1/engines/cpp -B /tmp/cpp-v1/engines/cpp/build \
+printf 'uci\nquit\n' | CHESS_LOG=off engines/cpp/releases/<name>
+```
+
+To rebuild a binary you deleted, add a worktree at that tag so the current checkout stays put. Initialize `engines/cpp/chess-library` in the worktree before configuring. On macOS, `git worktree remove` may need the `/private/tmp/<name>` path from `git worktree list`.
+
+From `freya-v4` on, that tag's `CMakeLists.txt` sets `-march=native` and link-time optimization, so the configure line is the same Release build:
+
+```bash
+git worktree add /tmp/<name> <name>
+git -C /tmp/<name> submodule update --init engines/cpp/chess-library
+cmake -S /tmp/<name>/engines/cpp -B /tmp/<name>/engines/cpp/build -DCMAKE_BUILD_TYPE=Release
+cmake --build /tmp/<name>/engines/cpp/build
+cp /tmp/<name>/engines/cpp/build/chess_engine engines/cpp/releases/<name>
+git worktree remove /tmp/<name>
+```
+
+Tags before `freya-v4` leave those flags out of `CMakeLists.txt`. Pass them on the configure line. `-DCMAKE_CXX_FLAGS_RELEASE` replaces the default Release flags, which is why `-O3 -DNDEBUG` stays in the string.
+
+```bash
+cmake -S /tmp/<name>/engines/cpp -B /tmp/<name>/engines/cpp/build \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -march=native" \
   -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON
-cmake --build /tmp/cpp-v1/engines/cpp/build
-cp /tmp/cpp-v1/engines/cpp/build/chess_engine engines/cpp/releases/cpp-v1
-git worktree remove /tmp/cpp-v1
 ```
 
-A worktree builds the old tag without switching your current checkout. That tag's `CMakeLists.txt` does not set `-march=native` or LTO, so the configure line passes them. `-DCMAKE_CXX_FLAGS_RELEASE` replaces the default Release flags, which is why `-O3 -DNDEBUG` stays in the string.
-
-A binary already in `engines/cpp/releases/` was built without these flags. A fair match against a newly frozen engine requires rebuilding that tag this way.
+Rebuild a pre-`freya-v4` tag with those flags before a match against a later engine.
 
 ### Binary contract
 

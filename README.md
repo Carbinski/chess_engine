@@ -1,8 +1,6 @@
 # Chess Engine
 
-Chess engines, with a small web UI for playing them.
-
-Python and Java engines are already here. The C++ engine will live in `engines/cpp`.
+Engines plus a small local web UI. The C++ engine in `engines/cpp` is the active one. Python and Java engines are in `engines/python` and `engines/java`.
 
 ## Layout
 
@@ -26,9 +24,15 @@ python -m crossplay conform
 python -m crossplay match python_midgame_v5 java_bot_v5 --time 10000 --inc 100
 ```
 
-`--time` and `--inc` are milliseconds. `roundrobin` alternates colors for each pair. `fastchess` prints a command for `tools/fastchess` when that runner is built; it does not ship in this tree.
+`--time` and `--inc` are milliseconds. `roundrobin` alternates colors for each pair. `fastchess` prints a command for the runner in `tools/fastchess`. That directory is a git submodule. After `git submodule update --init tools/fastchess`, build it with `make -j` in `tools/fastchess`.
 
-The C++ engine is optional. Build `engines/cpp` when its headers are present. The catalog uses `engines/cpp/build/chess_engine` as-is.
+The C++ binary is `engines/cpp/build/chess_engine`. Release means native codegen plus link-time optimization. The chess library headers come from the `engines/cpp/chess-library` submodule. The catalog uses that binary as-is. How to freeze a version is in `engines/cpp/README.md`.
+
+```bash
+git submodule update --init engines/cpp/chess-library
+cmake -S engines/cpp -B engines/cpp/build -DCMAKE_BUILD_TYPE=Release
+cmake --build engines/cpp/build
+```
 
 The web UI uses the same catalog. From the repo root:
 

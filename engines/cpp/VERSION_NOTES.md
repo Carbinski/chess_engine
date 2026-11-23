@@ -63,3 +63,7 @@ Quiescence uses the full move picker again. Delta pruning skips a capture whose 
 ## icarus-v2
 
 A null-move cutoff is stored in the transposition table at the current depth, so a later probe of that position can cut off without repeating the reduced search. An earlier hash move is kept when one exists. Against icarus-v1, 24/50 (−14 ± 61 over 50 games at 10+0.1; the interval covers 0). Search speed was 13.2 million nodes per second, the same as icarus-v1.
+
+## jinx-v1
+
+Add passed-pawn evaluation. Weaker than icarus-v2, likely due to poor tuning + slower search.
