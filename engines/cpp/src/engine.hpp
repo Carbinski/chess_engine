@@ -23,5 +23,5 @@ public:
     std::string_view name() const override;
 
 private:
-    Icarus search_;
+    Jinx search_;
 };
