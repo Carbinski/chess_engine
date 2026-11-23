@@ -9,6 +9,7 @@ add_executable(chess_engine
     src/engine.cpp
     src/search.cpp
     src/evaluate.cpp
+    src/pawn_structure.cpp
     src/logging.cpp
     src/transposition.cpp
     src/move_ordering.cpp
