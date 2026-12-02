@@ -67,3 +67,7 @@ A null-move cutoff is stored in the transposition table at the current depth, so
 ## jinx-v1
 
 Add passed-pawn evaluation. Weaker than icarus-v2, likely due to poor tuning + slower search.
+
+## jinx-v4
+
+Tuned the passed, isolated, and doubled pawn weights on quiet-position results. Passed pawns score only in the endgame, and only from the fourth rank. Against the previous weights, 46/80 (+53 ± 69 over 80 games at 10+0.1; the interval covers 0). Against icarus-v2, 253.5/500 (+5 ± 24 over 500 games at 10+0.1; the interval covers 0). About 12% slower than icarus-v2 on a 2-second search, 7.5 million nodes per second against 8.5 million.

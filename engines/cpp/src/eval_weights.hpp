@@ -23,16 +23,18 @@ inline constexpr int queen_phase = 4;
 inline constexpr int max_phase = 24;
 
 // Passed-pawn bonuses indexed by relative rank (rank 1..8 -> index 0..7).
-inline constexpr int passed_midgame[8] = {0, 5, 10, 20, 35, 60, 100, 0};
-inline constexpr int passed_endgame[8] = {0, 10, 20, 45, 80, 140, 220, 0};
+// Texel fit on quiet labeled positions. Middlegame rank is already priced by the
+// piece-square tables, so those bonuses stay 0. Endgame bonuses start on rank 4.
+inline constexpr int passed_midgame[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+inline constexpr int passed_endgame[8] = {0, 0, 0, 7, 21, 32, 32, 0};
 
 // Isolated pawn: no friendly pawn on an adjacent file.
-inline constexpr int isolated_midgame = -15;
-inline constexpr int isolated_endgame = -20;
+inline constexpr int isolated_midgame = -4;
+inline constexpr int isolated_endgame = -4;
 
 // Doubled pawns: one penalty per pawn beyond the first on a file.
-inline constexpr int doubled_midgame = -10;
-inline constexpr int doubled_endgame = -25;
+inline constexpr int doubled_midgame = -4;
+inline constexpr int doubled_endgame = -31;
 
 // PeSTO midgame piece-square tables, indexed by [PieceType][square] from White's perspective.
 inline constexpr int midgame_pst[6][64] = {
