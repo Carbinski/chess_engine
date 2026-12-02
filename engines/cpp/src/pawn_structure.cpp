@@ -56,15 +56,28 @@ int relative_rank(chess::Color us, chess::Square sq) {
 
 PawnScore score_side(const chess::Board& board, chess::Color us) {
     PawnScore score;
-    chess::Bitboard our_pawns = board.pieces(chess::PieceType::PAWN, us);
+    const chess::Bitboard our_pawns = board.pieces(chess::PieceType::PAWN, us);
     const chess::Bitboard enemy_pawns = board.pieces(chess::PieceType::PAWN, ~us);
 
-    while (our_pawns) {
-        const chess::Square sq(our_pawns.pop());
+    for (int file = 0; file < 8; ++file) {
+        const int count = (our_pawns & chess::Bitboard(chess::File(file))).count();
+        if (count > 1) {
+            score.midgame += (count - 1) * weights::doubled_midgame;
+            score.endgame += (count - 1) * weights::doubled_endgame;
+        }
+    }
+
+    chess::Bitboard remaining = our_pawns;
+    while (remaining) {
+        const chess::Square sq(remaining.pop());
         if (is_passed_pawn(us, sq, enemy_pawns)) {
             const int rank = relative_rank(us, sq);
             score.midgame += weights::passed_midgame[rank];
             score.endgame += weights::passed_endgame[rank];
+        }
+        if ((our_pawns & adjacent_files_mask(sq.file())).empty()) {
+            score.midgame += weights::isolated_midgame;
+            score.endgame += weights::isolated_endgame;
         }
     }
     return score;

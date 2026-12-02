@@ -26,6 +26,14 @@ inline constexpr int max_phase = 24;
 inline constexpr int passed_midgame[8] = {0, 5, 10, 20, 35, 60, 100, 0};
 inline constexpr int passed_endgame[8] = {0, 10, 20, 45, 80, 140, 220, 0};
 
+// Isolated pawn: no friendly pawn on an adjacent file.
+inline constexpr int isolated_midgame = -15;
+inline constexpr int isolated_endgame = -20;
+
+// Doubled pawns: one penalty per pawn beyond the first on a file.
+inline constexpr int doubled_midgame = -10;
+inline constexpr int doubled_endgame = -25;
+
 // PeSTO midgame piece-square tables, indexed by [PieceType][square] from White's perspective.
 inline constexpr int midgame_pst[6][64] = {
     // Pawn
