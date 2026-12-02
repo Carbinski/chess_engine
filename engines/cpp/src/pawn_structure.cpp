@@ -85,7 +85,6 @@ PawnScore score_side(const chess::Board& board, chess::Color us) {
     return score;
 }
 
-// Pawns only. The midgame shield also depends on the kings; add those squares here with that term.
 std::uint64_t pawn_key(const chess::Board& board) {
     std::uint64_t key = board.pieces(chess::PieceType::PAWN, chess::Color::WHITE).getBits();
     key ^= board.pieces(chess::PieceType::PAWN, chess::Color::BLACK).getBits() * 0x9E3779B97F4A7C15ULL;
