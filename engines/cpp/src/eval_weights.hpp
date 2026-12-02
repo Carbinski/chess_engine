@@ -22,9 +22,22 @@ inline constexpr int rook_phase = 2;
 inline constexpr int queen_phase = 4;
 inline constexpr int max_phase = 24;
 
-// Passed-pawn bonuses indexed by relative rank (rank 1..8 -> index 0..7).
+// Passed-pawn bonuses by relative rank (0 = own first rank, 7 = eighth).
 inline constexpr int passed_midgame[8] = {0, 5, 10, 20, 35, 60, 100, 0};
 inline constexpr int passed_endgame[8] = {0, 10, 20, 45, 80, 140, 220, 0};
+
+// Extra endgame points, per relative rank, for each king-move the enemy king
+// is farther from the promotion square than our king. 0 turns the term off.
+inline constexpr int passed_king_scale = 4;
+inline constexpr int passed_king_min_rank = 4;
+
+// A passer whose next square is occupied keeps half the rank bonus.
+inline constexpr bool passed_blocked_half = true;
+// Friendly pawn defending the passer, and a passer with a neighboring passer.
+inline constexpr int passed_supported_midgame = 10;
+inline constexpr int passed_supported_endgame = 15;
+inline constexpr int passed_connected_midgame = 12;
+inline constexpr int passed_connected_endgame = 20;
 
 // PeSTO midgame piece-square tables, indexed by [PieceType][square] from White's perspective.
 inline constexpr int midgame_pst[6][64] = {

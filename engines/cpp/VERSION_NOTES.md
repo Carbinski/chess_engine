@@ -67,3 +67,7 @@ A null-move cutoff is stored in the transposition table at the current depth, so
 ## jinx-v1
 
 Add passed-pawn evaluation. Weaker than icarus-v2, likely due to poor tuning + slower search.
+
+## jinx-v2
+
+Passed pawns keep the jinx-v1 rank bonus, then add the square in front, a defending pawn, a neighboring passer, and which king is closer to the promotion square. A blocked next square keeps half the rank bonus. A defending pawn adds 10 midgame and 15 endgame. A neighboring passer adds 12 and 20. From relative rank 4 up, each king-move of advantage toward the promotion square adds 4 endgame points times that rank. Against icarus-v2, +22 ± 18 over 840 games at 10+0.1 (the interval does not cover 0). A king term twice as large, a bishop-pair bonus, and full piece mobility lost short matches and are not in this version.
