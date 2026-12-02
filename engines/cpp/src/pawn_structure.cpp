@@ -43,37 +43,94 @@ struct PawnMasks {
     }
 };
 
-
 constexpr PawnMasks masks;
 
-bool is_passed_pawn(chess::Color us, chess::Square sq, chess::Bitboard enemy_pawns) {
-    return (enemy_pawns & masks.passed[us][sq.index()]).empty();
+bool enemy_blocks_pass(chess::Color us, chess::Square sq, chess::Bitboard enemy_pawns) {
+    return !(enemy_pawns & masks.passed[us][sq.index()]).empty();
 }
 
 int relative_rank(chess::Color us, chess::Square sq) {
     return chess::Rank::rank(sq.rank(), us);
 }
 
-PawnScore score_side(const chess::Board& board, chess::Color us) {
-    PawnScore score;
-    chess::Bitboard our_pawns = board.pieces(chess::PieceType::PAWN, us);
-    const chess::Bitboard enemy_pawns = board.pieces(chess::PieceType::PAWN, ~us);
+struct SideCounts {
+    int passed[8] = {};
+    int isolated = 0;
+    int doubled = 0;
+};
 
-    while (our_pawns) {
-        const chess::Square sq(our_pawns.pop());
-        if (is_passed_pawn(us, sq, enemy_pawns)) {
-            const int rank = relative_rank(us, sq);
-            score.midgame += weights::passed_midgame[rank];
-            score.endgame += weights::passed_endgame[rank];
+SideCounts count_side(const chess::Board& board, chess::Color us) {
+    SideCounts counts;
+    const chess::Bitboard our_pawns = board.pieces(chess::PieceType::PAWN, us);
+    const chess::Bitboard enemy_pawns = board.pieces(chess::PieceType::PAWN, ~us);
+    chess::Bitboard remaining = our_pawns;
+
+    while (remaining) {
+        const chess::Square sq(remaining.pop());
+        const chess::File file = sq.file();
+        const chess::Bitboard file_bb(file);
+        // A friendly pawn closer to promotion on this file keeps the rear pawn
+        // from being passed. An enemy pawn on the same rank, or behind, does not.
+        const bool front = (our_pawns & file_bb & forward_ranks_mask(us, sq.rank())).empty();
+        if (front && !enemy_blocks_pass(us, sq, enemy_pawns)) {
+            ++counts.passed[relative_rank(us, sq)];
+        }
+        if ((our_pawns & adjacent_files_mask(file)).empty()) {
+            ++counts.isolated;
+        }
+        if ((our_pawns & file_bb).count() > 1) {
+            ++counts.doubled;
         }
     }
-    return score;
+    return counts;
 }
 
+constexpr bool any_passed_weight() {
+    for (int rank = 0; rank < 8; ++rank) {
+        if (weights::passed_midgame[rank] != 0 || weights::passed_endgame[rank] != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+}  // namespace
+
+PawnFeatures pawn_features(const chess::Board& board) {
+    const SideCounts white = count_side(board, chess::Color::WHITE);
+    const SideCounts black = count_side(board, chess::Color::BLACK);
+    PawnFeatures features;
+    for (int rank = 0; rank < 8; ++rank) {
+        features.passed[rank] = white.passed[rank] - black.passed[rank];
+    }
+    features.isolated = white.isolated - black.isolated;
+    features.doubled = white.doubled - black.doubled;
+    return features;
 }
 
 PawnScore pawn_score(const chess::Board& board) {
-    const PawnScore white = score_side(board, chess::Color::WHITE);
-    const PawnScore black = score_side(board, chess::Color::BLACK);
-    return {white.midgame - black.midgame, white.endgame - black.endgame};
+    constexpr bool use_passed = any_passed_weight();
+    constexpr bool use_isolated = weights::isolated_midgame != 0 || weights::isolated_endgame != 0;
+    constexpr bool use_doubled = weights::doubled_midgame != 0 || weights::doubled_endgame != 0;
+    if constexpr (!use_passed && !use_isolated && !use_doubled) {
+        return {};
+    } else {
+        const PawnFeatures features = pawn_features(board);
+        PawnScore score;
+        if constexpr (use_passed) {
+            for (int rank = 0; rank < 8; ++rank) {
+                score.midgame += features.passed[rank] * weights::passed_midgame[rank];
+                score.endgame += features.passed[rank] * weights::passed_endgame[rank];
+            }
+        }
+        if constexpr (use_isolated) {
+            score.midgame += features.isolated * weights::isolated_midgame;
+            score.endgame += features.isolated * weights::isolated_endgame;
+        }
+        if constexpr (use_doubled) {
+            score.midgame += features.doubled * weights::doubled_midgame;
+            score.endgame += features.doubled * weights::doubled_endgame;
+        }
+        return score;
+    }
 }

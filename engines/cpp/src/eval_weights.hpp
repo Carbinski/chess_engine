@@ -22,9 +22,21 @@ inline constexpr int rook_phase = 2;
 inline constexpr int queen_phase = 4;
 inline constexpr int max_phase = 24;
 
-// Passed-pawn bonuses indexed by relative rank (rank 1..8 -> index 0..7).
-inline constexpr int passed_midgame[8] = {0, 5, 10, 20, 35, 60, 100, 0};
-inline constexpr int passed_endgame[8] = {0, 10, 20, 45, 80, 140, 220, 0};
+// Passed-pawn bonuses by relative rank. Index 0 is the back rank and index 7 is
+// the promotion rank. The fitted ranks lost the confirmation match, so every
+// entry is zero.
+inline constexpr int passed_midgame[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+inline constexpr int passed_endgame[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+
+// No friendly pawn on an adjacent file. A passer can be isolated too.
+// Zero after the same match.
+inline constexpr int isolated_midgame = 0;
+inline constexpr int isolated_endgame = 0;
+
+// Another friendly pawn on the same file. Each pawn on that file is counted.
+// Left at zero and not fitted.
+inline constexpr int doubled_midgame = 0;
+inline constexpr int doubled_endgame = 0;
 
 // PeSTO midgame piece-square tables, indexed by [PieceType][square] from White's perspective.
 inline constexpr int midgame_pst[6][64] = {

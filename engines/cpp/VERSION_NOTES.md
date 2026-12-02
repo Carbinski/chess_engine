@@ -67,3 +67,17 @@ A null-move cutoff is stored in the transposition table at the current depth, so
 ## jinx-v1
 
 Add passed-pawn evaluation. Weaker than icarus-v2, likely due to poor tuning + slower search.
+
+## jinx-v2
+
+Passed pawns and isolated pawns were fitted together on top of the piece-square tables. Only the front pawn on a file is passed. Every pawn with no friendly pawn on an adjacent file is isolated, including a passer. Doubled pawns were set to zero and were not fit.
+
+The fit gave:
+
+`passed_midgame = {0, -75, -54, -41, -14, 11, -62, 0}`
+
+`passed_endgame = {0, 49, 55, 86, 121, 93, 121, 0}`
+
+`isolated_midgame = -4`, `isolated_endgame = -25`
+
+Against icarus-v2, 100 games at 10+0.1 from `books/UHO_Lichess_4852_v1.epd`, that eval scored 45.5/100 (−31 ± 54 Elo, LOS 13%). The point estimate is negative, so the passed arrays and both isolated weights are zero. Doubled stays zero. Search is unchanged.
