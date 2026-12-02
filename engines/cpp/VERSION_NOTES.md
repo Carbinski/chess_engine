@@ -71,3 +71,9 @@ Add passed-pawn evaluation. Weaker than icarus-v2, likely due to poor tuning + s
 ## jinx-v4
 
 Tuned the passed, isolated, and doubled pawn weights on quiet-position results. Passed pawns score only in the endgame, and only from the fourth rank. Against the previous weights, 46/80 (+53 ± 69 over 80 games at 10+0.1; the interval covers 0). Against icarus-v2, 253.5/500 (+5 ± 24 over 500 games at 10+0.1; the interval covers 0). About 12% slower than icarus-v2 on a 2-second search, 7.5 million nodes per second against 8.5 million.
+
+## jinx-v5
+
+Puts jinx-v2's passer terms on the hashed pawn evaluation from jinx-v4. Passed pawns use the jinx-v2 rank tables. A blocked next square keeps half that rank bonus. A defending pawn adds 10 midgame and 15 endgame. A neighboring passer adds 12 and 20. From relative rank 4 up, each king-move of advantage toward the promotion square adds 4 endgame points times that rank. Isolated and doubled pawns stay at the jinx-v4 fit. The pawn hash stores the pawn-only score and the passer list. The blocked square and the king race are applied on lookup, because they depend on the other pieces. Against jinx-v2, 98.5/200 (−5 ± 34 over 200 games at 10+0.1; the interval covers 0). On a 2-second search, 7.2 million nodes per second, against 7.8 million for jinx-v2 and 7.2 million for jinx-v4.
+
+
