@@ -59,6 +59,7 @@ PawnScore score_side(const chess::Board& board, chess::Color us) {
     const chess::Bitboard our_pawns = board.pieces(chess::PieceType::PAWN, us);
     const chess::Bitboard enemy_pawns = board.pieces(chess::PieceType::PAWN, ~us);
 
+    // Doubled Pawns
     for (int file = 0; file < 8; ++file) {
         const int count = (our_pawns & chess::Bitboard(chess::File(file))).count();
         if (count > 1) {
@@ -67,6 +68,7 @@ PawnScore score_side(const chess::Board& board, chess::Color us) {
         }
     }
 
+    // Isolated and Passed pawns
     chess::Bitboard remaining = our_pawns;
     while (remaining) {
         const chess::Square sq(remaining.pop());
@@ -83,10 +85,34 @@ PawnScore score_side(const chess::Board& board, chess::Color us) {
     return score;
 }
 
+// Pawns only. The midgame shield also depends on the kings; add those squares here with that term.
+std::uint64_t pawn_key(const chess::Board& board) {
+    std::uint64_t key = board.pieces(chess::PieceType::PAWN, chess::Color::WHITE).getBits();
+    key ^= board.pieces(chess::PieceType::PAWN, chess::Color::BLACK).getBits() * 0x9E3779B97F4A7C15ULL;
+    return key == 0 ? 1 : key;
+}
+
+struct PawnEntry {
+    std::uint64_t key = 0;
+    int midgame = 0;
+    int endgame = 0;
+};
+
+constexpr int pawn_table_size = 1 << 14;
+PawnEntry pawn_table[pawn_table_size];
+
 }
 
 PawnScore pawn_score(const chess::Board& board) {
+    const std::uint64_t key = pawn_key(board);
+    PawnEntry& entry = pawn_table[key & (pawn_table_size - 1)];
+    if (entry.key == key) {
+        return {entry.midgame, entry.endgame};
+    }
+
     const PawnScore white = score_side(board, chess::Color::WHITE);
     const PawnScore black = score_side(board, chess::Color::BLACK);
-    return {white.midgame - black.midgame, white.endgame - black.endgame};
+    const PawnScore score{white.midgame - black.midgame, white.endgame - black.endgame};
+    entry = {key, score.midgame, score.endgame};
+    return score;
 }
