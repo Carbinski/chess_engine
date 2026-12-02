@@ -71,3 +71,9 @@ Add passed-pawn evaluation. Weaker than icarus-v2, likely due to poor tuning + s
 ## jinx-v2
 
 Passed pawns keep the jinx-v1 rank bonus, then add the square in front, a defending pawn, a neighboring passer, and which king is closer to the promotion square. A blocked next square keeps half the rank bonus. A defending pawn adds 10 midgame and 15 endgame. A neighboring passer adds 12 and 20. From relative rank 4 up, each king-move of advantage toward the promotion square adds 4 endgame points times that rank. Against icarus-v2, +22 ± 18 over 840 games at 10+0.1 (the interval does not cover 0). A king term twice as large, a bishop-pair bonus, and full piece mobility lost short matches and are not in this version.
+
+## jinx-v6
+
+Jinx-v2 with a pawn hash. The evaluation is otherwise unchanged: no isolated or doubled terms. The hash stores the pawn-only score and the list of passers. A blocked next square and the king race are applied on lookup, because they depend on the other pieces. Checked against jinx-v2 on 9,873 positions from the opening book, including the positions after each non-pawn move. Every score matched.
+
+Against jinx-v2, 212.5/400 (+22 ± 22 over 400 games at 10+0.1; the interval covers 0). On 2-second searches the cached engine was about 2% faster in a Ruy Lopez and a king-and-pawn ending, and about 3% faster in a book middlegame. It chose the same move and the same score in each of those positions.
