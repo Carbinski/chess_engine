@@ -76,4 +76,4 @@ Passed pawns keep the jinx-v1 rank bonus, then add the square in front, a defend
 
 Jinx-v2 with a pawn hash. The evaluation is otherwise unchanged: no isolated or doubled terms. The hash stores the pawn-only score and the list of passers. A blocked next square and the king race are applied on lookup, because they depend on the other pieces. Checked against jinx-v2 on 9,873 positions from the opening book, including the positions after each non-pawn move. Every score matched.
 
-Against jinx-v2, 212.5/400 (+22 ± 22 over 400 games at 10+0.1; the interval covers 0). On 2-second searches the cached engine was about 2% faster in a Ruy Lopez and a king-and-pawn ending, and about 3% faster in a book middlegame. It chose the same move and the same score in each of those positions.
+Against jinx-v2, 212.5/400 (+22 ± 22 over 400 games at 10+0.1; the interval covers 0). Against icarus-v2, 452/840 (+27 ± 19 over 840 games at 10+0.1; the interval does not cover 0). On 2-second searches the cached engine was about 2% faster in a Ruy Lopez and a king-and-pawn ending, and about 3% faster in a book middlegame. It chose the same move and the same score in each of those positions.
