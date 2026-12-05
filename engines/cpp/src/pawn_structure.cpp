@@ -152,20 +152,20 @@ PawnScore blocked_and_king_race(const chess::Board& board, const PawnEntry& entr
         const chess::Color us(passer.color);
         const int sign = us == chess::Color::WHITE ? 1 : -1;
         const chess::Square sq(passer.square);
-        if (weights::passed_blocked_half) {
-            const int block = sq.index() + (us == chess::Color::WHITE ? 8 : -8);
-            if (block >= 0 && block < 64 && board.occ().check(block)) {
-                const int midgame = weights::passed_midgame[passer.rank];
-                const int endgame = weights::passed_endgame[passer.rank];
-                score.midgame -= sign * (midgame - midgame / 2);
-                score.endgame -= sign * (endgame - endgame / 2);
-            }
+        // A blocked next square keeps half the rank bonus.
+        const int block = sq.index() + (us == chess::Color::WHITE ? 8 : -8);
+        if (block >= 0 && block < 64 && board.occ().check(block)) {
+            const int midgame = weights::passed_midgame[passer.rank];
+            const int endgame = weights::passed_endgame[passer.rank];
+            score.midgame -= sign * (midgame - midgame / 2);
+            score.endgame -= sign * (endgame - endgame / 2);
         }
-        if (weights::passed_king_scale != 0 && passer.rank >= weights::passed_king_min_rank) {
-            const chess::Square our_king = us == chess::Color::WHITE ? white_king : black_king;
-            const chess::Square enemy_king = us == chess::Color::WHITE ? black_king : white_king;
+        if (passer.rank >= weights::passed_king_min_rank) {
             const chess::Square promo = promotion_square(us, sq);
-            const int race = king_distance(enemy_king, promo) - king_distance(our_king, promo);
+            const int white_distance = king_distance(white_king, promo);
+            const int black_distance = king_distance(black_king, promo);
+            const int race = us == chess::Color::WHITE ? black_distance - white_distance
+                                                       : white_distance - black_distance;
             score.endgame += sign * race * static_cast<int>(passer.rank) * weights::passed_king_scale;
         }
     }
