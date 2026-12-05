@@ -98,17 +98,12 @@ bool connected_passer(chess::Color us, chess::Square sq, chess::Bitboard our_paw
     return false;
 }
 
-// One passed pawn. The rank bonus is looked up from the tables, so the entry
-// does not store it. A position has at most 16 pawns, so the list below holds
-// every passer.
 struct Passer {
     std::uint8_t square = 0;
     std::uint8_t color = 0;
     std::uint8_t rank = 0;
 };
 
-// Pawn-only score, from White's point of view, plus the passers it came from.
-// Blocked squares and the king race are not in `midgame` / `endgame`.
 struct PawnEntry {
     std::uint64_t key = 0;
     int midgame = 0;
@@ -117,7 +112,6 @@ struct PawnEntry {
     Passer passers[16]{};
 };
 
-// Adds this side's pawn-only score and records each passer on `entry`.
 PawnScore score_side(const chess::Board& board, chess::Color us, PawnEntry& entry) {
     PawnScore score;
     const chess::Bitboard our_pawns = board.pieces(chess::PieceType::PAWN, us);
@@ -148,8 +142,7 @@ PawnScore score_side(const chess::Board& board, chess::Color us, PawnEntry& entr
     return score;
 }
 
-// The cached score has the full rank bonus. A blocked next square keeps half of
-// it, and the king race uses the kings, so both are applied on every lookup.
+
 PawnScore blocked_and_king_race(const chess::Board& board, const PawnEntry& entry) {
     PawnScore score;
     const chess::Square white_king = board.kingSq(chess::Color::WHITE);
@@ -179,7 +172,7 @@ PawnScore blocked_and_king_race(const chess::Board& board, const PawnEntry& entr
     return score;
 }
 
-// Empty slots use key 0, so the all-pawns-missing position is stored as 1.
+
 std::uint64_t pawn_key(const chess::Board& board) {
     std::uint64_t key = board.pieces(chess::PieceType::PAWN, chess::Color::WHITE).getBits();
     key ^= board.pieces(chess::PieceType::PAWN, chess::Color::BLACK).getBits() * 0x9E3779B97F4A7C15ULL;
@@ -209,6 +202,7 @@ PawnScore pawn_score(const chess::Board& board) {
 
     PawnScore score{entry.midgame, entry.endgame};
     const PawnScore pieces = blocked_and_king_race(board, entry);
+
     score.midgame += pieces.midgame;
     score.endgame += pieces.endgame;
     return score;
