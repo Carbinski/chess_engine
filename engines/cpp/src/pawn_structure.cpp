@@ -98,34 +98,27 @@ bool connected_passer(chess::Color us, chess::Square sq, chess::Bitboard our_paw
     return false;
 }
 
-// The rank bonus is stored at full value. A blocked next square and the king
-// race depend on pieces other than pawns, so they are applied after lookup.
+// One passed pawn. The rank bonus is looked up from the tables, so the entry
+// does not store it. A position has at most 16 pawns, so the list below holds
+// every passer.
 struct Passer {
     std::uint8_t square = 0;
     std::uint8_t color = 0;
     std::uint8_t rank = 0;
-    std::int16_t rank_midgame = 0;
-    std::int16_t rank_endgame = 0;
 };
 
-struct PasserList {
+// Pawn-only score, from White's point of view, plus the passers it came from.
+// Blocked squares and the king race are not in `midgame` / `endgame`.
+struct PawnEntry {
+    std::uint64_t key = 0;
+    int midgame = 0;
+    int endgame = 0;
+    std::uint8_t passer_count = 0;
     Passer passers[16]{};
-    int count = 0;
-
-    void add(chess::Color us, chess::Square sq, int rank, int midgame, int endgame) {
-        if (count >= 16) {
-            return;
-        }
-        Passer& passer = passers[count++];
-        passer.square = static_cast<std::uint8_t>(sq.index());
-        passer.color = static_cast<std::uint8_t>(static_cast<int>(us));
-        passer.rank = static_cast<std::uint8_t>(rank);
-        passer.rank_midgame = static_cast<std::int16_t>(midgame);
-        passer.rank_endgame = static_cast<std::int16_t>(endgame);
-    }
 };
 
-PawnScore score_side(const chess::Board& board, chess::Color us, PasserList& passers) {
+// Adds this side's pawn-only score and records each passer on `entry`.
+PawnScore score_side(const chess::Board& board, chess::Color us, PawnEntry& entry) {
     PawnScore score;
     const chess::Bitboard our_pawns = board.pieces(chess::PieceType::PAWN, us);
     const chess::Bitboard enemy_pawns = board.pieces(chess::PieceType::PAWN, ~us);
@@ -137,11 +130,12 @@ PawnScore score_side(const chess::Board& board, chess::Color us, PasserList& pas
             continue;
         }
         const int rank = relative_rank(us, sq);
-        const int midgame = weights::passed_midgame[rank];
-        const int endgame = weights::passed_endgame[rank];
-        score.midgame += midgame;
-        score.endgame += endgame;
-        passers.add(us, sq, rank, midgame, endgame);
+        score.midgame += weights::passed_midgame[rank];
+        score.endgame += weights::passed_endgame[rank];
+        Passer& passer = entry.passers[entry.passer_count++];
+        passer.square = static_cast<std::uint8_t>(sq.index());
+        passer.color = static_cast<std::uint8_t>(static_cast<int>(us));
+        passer.rank = static_cast<std::uint8_t>(rank);
         if (supported_passer(us, sq, our_pawns)) {
             score.midgame += weights::passed_supported_midgame;
             score.endgame += weights::passed_supported_endgame;
@@ -154,42 +148,52 @@ PawnScore score_side(const chess::Board& board, chess::Color us, PasserList& pas
     return score;
 }
 
-PawnScore dynamic_passer_score(const chess::Board& board, const Passer* passers, int count) {
+// The cached score has the full rank bonus. A blocked next square keeps half of
+// it, and the king race uses the kings, so both are applied on every lookup.
+PawnScore blocked_and_king_race(const chess::Board& board, const PawnEntry& entry) {
     PawnScore score;
-    for (int i = 0; i < count; ++i) {
-        const Passer& passer = passers[i];
+    const chess::Square white_king = board.kingSq(chess::Color::WHITE);
+    const chess::Square black_king = board.kingSq(chess::Color::BLACK);
+    for (int i = 0; i < entry.passer_count; ++i) {
+        const Passer& passer = entry.passers[i];
         const chess::Color us(passer.color);
         const int sign = us == chess::Color::WHITE ? 1 : -1;
         const chess::Square sq(passer.square);
         if (weights::passed_blocked_half) {
             const int block = sq.index() + (us == chess::Color::WHITE ? 8 : -8);
             if (block >= 0 && block < 64 && board.occ().check(block)) {
-                score.midgame += sign * (passer.rank_midgame / 2 - passer.rank_midgame);
-                score.endgame += sign * (passer.rank_endgame / 2 - passer.rank_endgame);
+                const int midgame = weights::passed_midgame[passer.rank];
+                const int endgame = weights::passed_endgame[passer.rank];
+                score.midgame -= sign * (midgame - midgame / 2);
+                score.endgame -= sign * (endgame - endgame / 2);
             }
         }
         if (weights::passed_king_scale != 0 && passer.rank >= weights::passed_king_min_rank) {
+            const chess::Square our_king = us == chess::Color::WHITE ? white_king : black_king;
+            const chess::Square enemy_king = us == chess::Color::WHITE ? black_king : white_king;
             const chess::Square promo = promotion_square(us, sq);
-            const int race = king_distance(board.kingSq(~us), promo) - king_distance(board.kingSq(us), promo);
+            const int race = king_distance(enemy_king, promo) - king_distance(our_king, promo);
             score.endgame += sign * race * static_cast<int>(passer.rank) * weights::passed_king_scale;
         }
     }
     return score;
 }
 
+// Empty slots use key 0, so the all-pawns-missing position is stored as 1.
 std::uint64_t pawn_key(const chess::Board& board) {
     std::uint64_t key = board.pieces(chess::PieceType::PAWN, chess::Color::WHITE).getBits();
     key ^= board.pieces(chess::PieceType::PAWN, chess::Color::BLACK).getBits() * 0x9E3779B97F4A7C15ULL;
     return key == 0 ? 1 : key;
 }
 
-struct PawnEntry {
-    std::uint64_t key = 0;
-    int midgame = 0;
-    int endgame = 0;
-    std::uint8_t passer_count = 0;
-    Passer passers[16]{};
-};
+void fill_pawn_entry(const chess::Board& board, std::uint64_t key, PawnEntry& entry) {
+    entry = {};
+    entry.key = key;
+    const PawnScore white = score_side(board, chess::Color::WHITE, entry);
+    const PawnScore black = score_side(board, chess::Color::BLACK, entry);
+    entry.midgame = white.midgame - black.midgame;
+    entry.endgame = white.endgame - black.endgame;
+}
 
 constexpr int pawn_table_size = 1 << 14;
 PawnEntry pawn_table[pawn_table_size];
@@ -200,21 +204,12 @@ PawnScore pawn_score(const chess::Board& board) {
     const std::uint64_t key = pawn_key(board);
     PawnEntry& entry = pawn_table[key & (pawn_table_size - 1)];
     if (entry.key != key) {
-        PasserList passers;
-        const PawnScore white = score_side(board, chess::Color::WHITE, passers);
-        const PawnScore black = score_side(board, chess::Color::BLACK, passers);
-        entry.key = key;
-        entry.midgame = white.midgame - black.midgame;
-        entry.endgame = white.endgame - black.endgame;
-        entry.passer_count = static_cast<std::uint8_t>(passers.count);
-        for (int i = 0; i < passers.count; ++i) {
-            entry.passers[i] = passers.passers[i];
-        }
+        fill_pawn_entry(board, key, entry);
     }
 
     PawnScore score{entry.midgame, entry.endgame};
-    const PawnScore dynamic = dynamic_passer_score(board, entry.passers, entry.passer_count);
-    score.midgame += dynamic.midgame;
-    score.endgame += dynamic.endgame;
+    const PawnScore pieces = blocked_and_king_race(board, entry);
+    score.midgame += pieces.midgame;
+    score.endgame += pieces.endgame;
     return score;
 }
