@@ -26,7 +26,7 @@ inline constexpr int max_phase = 24;
 inline constexpr int passed_midgame[8] = {0, 5, 10, 20, 35, 60, 100, 0};
 inline constexpr int passed_endgame[8] = {0, 10, 20, 45, 80, 140, 220, 0};
 
-// Per relative rank, for each square one king is closer to the promotion square than the other.
+// For each square one king is closer to the promotion square than the other.
 inline constexpr int passed_king_scale = 4;
 inline constexpr int passed_king_min_rank = 4;
 
