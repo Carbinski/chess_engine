@@ -188,14 +188,15 @@ void fill_pawn_entry(const chess::Board& board, std::uint64_t key, PawnEntry& en
     entry.endgame = white.endgame - black.endgame;
 }
 
-constexpr int pawn_table_size = 1 << 14;
+constexpr int pawn_table_bits = 14;
+constexpr int pawn_table_size = 1 << pawn_table_bits;
 PawnEntry pawn_table[pawn_table_size];
 
 }
 
 PawnScore pawn_score(const chess::Board& board) {
     const std::uint64_t key = pawn_key(board);
-    PawnEntry& entry = pawn_table[key & (pawn_table_size - 1)];
+    PawnEntry& entry = pawn_table[(key * 0x9E3779B97F4A7C15ULL) >> (64 - pawn_table_bits)];
     if (entry.key != key) {
         fill_pawn_entry(board, key, entry);
     }
