@@ -18,12 +18,10 @@ struct EvaluationState {
 
 EvaluationState evaluation_state;
 std::array<EvaluationState, max_stack_depth> evaluation_stack{};
+int phase = 0;
+std::array<int, max_stack_depth> phase_stack{};
 
-int game_phase(const chess::Board& board) {
-    const int phase = board.pieces(chess::PieceType::KNIGHT).count() * weights::knight_phase
-        + board.pieces(chess::PieceType::BISHOP).count() * weights::bishop_phase
-        + board.pieces(chess::PieceType::ROOK).count() * weights::rook_phase
-        + board.pieces(chess::PieceType::QUEEN).count() * weights::queen_phase;
+int clamped_phase() {
     return std::min(phase, weights::max_phase);
 }
 
@@ -82,21 +80,22 @@ EvaluationState relocate_piece(chess::PieceType type, chess::Color color, chess:
 int stack_top = 0;
 
 int evaluate(const chess::Board& board) {
-    const int phase = game_phase(board);
     const PawnScore pawns = pawn_score(board);
     return interpolate(evaluation_state.midgame + pawns.midgame + evaluation_state.material_midgame,
-                       evaluation_state.endgame + pawns.endgame + evaluation_state.material_endgame, phase);
+                       evaluation_state.endgame + pawns.endgame + evaluation_state.material_endgame, clamped_phase());
 }
 
 void set_evaluation(const chess::Board& board) {
     evaluation_state = {};
     stack_top = 0;
+    phase = 0;
 
     chess::Bitboard occupied = board.occ();
     while (occupied) {
         const chess::Square sq(occupied.pop());
         const chess::Piece piece = board.at(sq);
         apply(evaluation_state, add_piece(piece.type(), piece.color(), sq));
+        phase += weights::piece_phases[static_cast<int>(piece.type())];
     }
 }
 
@@ -105,6 +104,7 @@ void make_move(const chess::Board& board, const chess::Move& move) {
     const chess::Color mover = board.sideToMove();
     const chess::Color opponent = ~mover;
     EvaluationState delta;
+    phase_stack[stack_top] = phase;
 
     switch (move.typeOf()) {
         case chess::Move::CASTLING: {
@@ -116,12 +116,15 @@ void make_move(const chess::Board& board, const chess::Move& move) {
             break;
         }
         case chess::Move::PROMOTION: {
+            const chess::PieceType type = move.promotionType();
             apply(delta, remove_piece(chess::PieceType::PAWN, mover, move.from()));
-            apply(delta, add_piece(move.promotionType(), mover, move.to()));
+            apply(delta, add_piece(type, mover, move.to()));
+            phase += weights::piece_phases[static_cast<int>(type)];
             
             // board.isCaptured() re-checks move.typeOf(); We know this isn't ENPASSANT
             const chess::PieceType captured = board.at<chess::PieceType>(move.to());
             if (captured != chess::PieceType::NONE) {
+                phase -= weights::piece_phases[static_cast<int>(captured)];
                 apply(delta, remove_piece(board.at<chess::PieceType>(move.to()), opponent, move.to()));
             }
             break;
@@ -136,6 +139,7 @@ void make_move(const chess::Board& board, const chess::Move& move) {
             
             const chess::PieceType captured = board.at<chess::PieceType>(move.to());
             if (captured != chess::PieceType::NONE) {
+                phase -= weights::piece_phases[static_cast<int>(captured)];
                 apply(delta, remove_piece(board.at<chess::PieceType>(move.to()), opponent, move.to()));
             }
             break;
@@ -148,6 +152,7 @@ void make_move(const chess::Board& board, const chess::Move& move) {
 
 void unmake_move(const chess::Move&) {
     evaluation_state = evaluation_stack[--stack_top];
+    phase = phase_stack[stack_top];
 }
 
 bool is_insufficient_material(const chess::Board& board) {

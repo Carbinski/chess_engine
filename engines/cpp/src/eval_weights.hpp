@@ -18,10 +18,8 @@ inline constexpr int piece_values_endgame[7] = {94, 281, 297, 512, 936, 0, 0};
 inline constexpr int piece_values_naive[7] = {88, 309, 331, 495, 981, 0, 0};
 
 // Game-phase weights for tapered evaluation (0 = endgame, max_phase = opening/midgame).
-inline constexpr int knight_phase = 1;
-inline constexpr int bishop_phase = 1;
-inline constexpr int rook_phase = 2;
-inline constexpr int queen_phase = 4;
+// (Pawn, Knight, Bishop, Rook, Queen, King, None)
+inline constexpr int piece_phases[7] = {0, 1, 1, 2, 4, 0, 0};
 inline constexpr int max_phase = 24;
 
 // Passed-pawn bonuses by relative rank (0 = own first rank, 7 = eighth).

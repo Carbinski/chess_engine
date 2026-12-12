@@ -120,7 +120,7 @@ Build fastchess with `make -j` in `tools/fastchess`, then point it at the frozen
 tools/fastchess/fastchess \
   -engine cmd=engines/cpp/releases/black-magic-v2 name=black-magic-v2 \
   -engine cmd=engines/cpp/releases/cantrip-v1 name=cantrip-v1 \
-  -each tc=10+0.1 -rounds 200 -repeat -concurrency 8 \
+  -each tc=10+0.1 -rounds 50 -repeat -concurrency 10 \
   -openings file=books/UHO_Lichess_4852_v1.epd format=epd order=random
 ```
 

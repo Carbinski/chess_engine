@@ -111,3 +111,7 @@ Update evaluation stack from using vector to array of size 256 to reduce overhea
 ## kratos-v4
 
 Updated material value to use fine tuned PeSTo values.
+
+## kratos-v5
+
+Iteratively calculate the game phase.
