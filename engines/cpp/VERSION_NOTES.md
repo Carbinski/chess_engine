@@ -103,3 +103,7 @@ This version is focused on small optimizations; Improved connected_passer calcul
 ## kratos-v2
 
 Replaces unecessary isCaptured() check.
+
+## kratos-v3
+
+Update evaluation stack from using vector to array of size 256 to reduce overhead
