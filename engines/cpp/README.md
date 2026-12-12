@@ -49,7 +49,10 @@ From the repo root, with a clean tree. A Release build is `-O3 -DNDEBUG -march=n
 
 ```bash
 git tag <name>
-cmake -S engines/cpp -B engines/cpp/build -DCMAKE_BUILD_TYPE=Release
+cmake -S engines/cpp -B engines/cpp/build  \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -march=native" \
+  -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON
 cmake --build engines/cpp/build
 cp engines/cpp/build/chess_engine engines/cpp/releases/<name>
 ```
