@@ -131,7 +131,7 @@ chess::Move Kratos::select_move(const chess::Board& board, std::optional<int> ti
 
 int Kratos::search(chess::Board& board, int depth, int alpha, int beta, bool is_principal_variation,
                    bool allow_null) {
-    if (depth <= 0) {
+    if (depth <= 0 || stack_top >= max_stack_depth - 1) {
         return quiescence(board, alpha, beta);
     }
 
@@ -157,9 +157,8 @@ int Kratos::search(chess::Board& board, int depth, int alpha, int beta, bool is_
         if (out_of_time_) return 0;
     }
 
-    MoveOrdering::Picker picker = move_ordering_.pick(moves, hit.hash_move, board);
-
     Ply ply = Ply::start(board.sideToMove() == Color::WHITE, alpha, beta);
+    MoveOrdering::Picker picker = move_ordering_.pick(moves, hit.hash_move, board);
     for (int move_index = 0;; ++move_index) {
         const std::optional<Move> picked = picker.next();
         if (!picked) {
@@ -234,6 +233,11 @@ int Kratos::quiescence(Board& board, int alpha, int beta) {
     }
     if (is_path_draw(board)) return 0;
 
+    // Out of space on evaluation stack
+    if (stack_top >= max_stack_depth - 1) {
+        return evaluate(board);
+    }
+
     Ply ply = Ply::start(white_to_move, alpha, beta);
     if (!in_check) {
         ply.apply_eval(evaluate(board), Move::NO_MOVE);
@@ -246,7 +250,6 @@ int Kratos::quiescence(Board& board, int alpha, int beta) {
     MoveOrdering::Picker picker = move_ordering_.pick(moves, Move::NO_MOVE, board);
     while (const std::optional<Move> picked = picker.next()) {
         const Move move = *picked;
-
         make_move(board, move);
         board.makeMove(move);
         const int eval = with_mate_distance(quiescence(board, ply.alpha, ply.beta));

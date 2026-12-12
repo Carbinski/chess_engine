@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <vector>
+#include <array>
 
 namespace {
 
@@ -15,7 +16,7 @@ struct EvaluationState {
 };
 
 EvaluationState evaluation_state;
-std::vector<EvaluationState> evaluation_stack;
+std::array<EvaluationState, max_stack_depth> evaluation_stack{};
 
 int game_phase(const chess::Board& board) {
     const int phase = board.pieces(chess::PieceType::KNIGHT).count() * weights::knight_phase
@@ -66,6 +67,8 @@ EvaluationState relocate_piece(chess::PieceType type, chess::Color color, chess:
 
 }
 
+int stack_top = 0;
+
 int evaluate(const chess::Board& board) {
     const int phase = game_phase(board);
     const PawnScore pawns = pawn_score(board);
@@ -75,7 +78,7 @@ int evaluate(const chess::Board& board) {
 
 void set_evaluation(const chess::Board& board) {
     evaluation_state = {};
-    evaluation_stack.clear();
+    stack_top = 0;
 
     chess::Bitboard occupied = board.occ();
     while (occupied) {
@@ -127,13 +130,12 @@ void make_move(const chess::Board& board, const chess::Move& move) {
         }
     }
 
-    evaluation_stack.push_back(evaluation_state);
+    evaluation_stack[stack_top++] = evaluation_state;
     apply(evaluation_state, delta);
 }
 
 void unmake_move(const chess::Move&) {
-    evaluation_state = evaluation_stack.back();
-    evaluation_stack.pop_back();
+    evaluation_state = evaluation_stack[--stack_top];
 }
 
 bool is_insufficient_material(const chess::Board& board) {

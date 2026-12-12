@@ -11,6 +11,8 @@ void unmake_move(const chess::Move& move);
 
 // Checkmate, before search counts the plies.
 inline constexpr int checkmate_score = 1'000'000;
+inline constexpr int max_stack_depth = 256;
+extern int stack_top;
 
 bool is_insufficient_material(const chess::Board& board);
 bool is_path_draw(const chess::Board& board);
