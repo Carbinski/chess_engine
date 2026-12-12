@@ -26,9 +26,9 @@ public:
     virtual std::string_view name() const = 0;
 };
 
-class Jinx : public Search {
+class Kratos : public Search {
 public:
-    Jinx();
+    Kratos();
     chess::Move select_move(const chess::Board& board, std::optional<int> time_remaining_ms) override;
     std::string_view name() const override;
 

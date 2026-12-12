@@ -49,9 +49,9 @@ void log_completed_search(std::string_view engine_name,
 
 }
 
-Jinx::Jinx() {}
+Kratos::Kratos() {}
 
-chess::Move Jinx::select_move(const chess::Board& board, std::optional<int> time_remaining_ms) {
+chess::Move Kratos::select_move(const chess::Board& board, std::optional<int> time_remaining_ms) {
     start_ = std::chrono::steady_clock::now();
     budget_ms_ = time_remaining_ms.value_or(0) / 75;
     out_of_time_ = false;
@@ -129,7 +129,7 @@ chess::Move Jinx::select_move(const chess::Board& board, std::optional<int> time
     return best_move;
 }
 
-int Jinx::search(chess::Board& board, int depth, int alpha, int beta, bool is_principal_variation,
+int Kratos::search(chess::Board& board, int depth, int alpha, int beta, bool is_principal_variation,
                    bool allow_null) {
     if (depth <= 0) {
         return quiescence(board, alpha, beta);
@@ -193,7 +193,7 @@ int Jinx::search(chess::Board& board, int depth, int alpha, int beta, bool is_pr
     return ply.best_eval;
 }
 
-std::optional<int> Jinx::null_cutoff(chess::Board& board, int depth, int alpha, int beta) {
+std::optional<int> Kratos::null_cutoff(chess::Board& board, int depth, int alpha, int beta) {
     // Depth under 3 leaves no reduced search, a pass in check is illegal, and pawn endings can be zugzwang.
     if (depth < 3 || board.inCheck() || !board.hasNonPawnMaterial(board.sideToMove())) {
         return std::nullopt;
@@ -219,7 +219,7 @@ std::optional<int> Jinx::null_cutoff(chess::Board& board, int depth, int alpha, 
     return std::nullopt;
 }
 
-int Jinx::quiescence(Board& board, int alpha, int beta) {
+int Kratos::quiescence(Board& board, int alpha, int beta) {
     ++counters_.nodes;
     if (check_time_expired()) return 0;
     if (is_insufficient_material(board)) return 0;
@@ -265,7 +265,7 @@ int Jinx::quiescence(Board& board, int alpha, int beta) {
     return ply.best_eval;
 }
 
-bool Jinx::check_time_expired() {
+bool Kratos::check_time_expired() {
     if (out_of_time_) return true;
     if (counters_.nodes % 2048 != 0) return false;
 
@@ -277,7 +277,7 @@ bool Jinx::check_time_expired() {
     return out_of_time_;
 }
 
-Jinx::TtHit Jinx::probe_tt(std::uint64_t hash, int depth, int& alpha, int& beta) {
+Kratos::TtHit Kratos::probe_tt(std::uint64_t hash, int depth, int& alpha, int& beta) {
     TtHit hit;
     ++counters_.tt_probes;
     if (const std::optional<Entry> entry = transposition_table_.get_position(hash)) {
@@ -301,10 +301,10 @@ Jinx::TtHit Jinx::probe_tt(std::uint64_t hash, int depth, int& alpha, int& beta)
     return hit;
 }
 
-void Jinx::store_tt(std::uint64_t hash, int depth, int score, int alpha, int beta, chess::Move best) {
+void Kratos::store_tt(std::uint64_t hash, int depth, int score, int alpha, int beta, chess::Move best) {
     transposition_table_.store_position(Entry{hash, depth, score, bound_of(score, alpha, beta), best});
 }
 
-std::string_view Jinx::name() const {
-    return "Jinx";
+std::string_view Kratos::name() const {
+    return "Kratos";
 }

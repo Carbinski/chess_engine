@@ -95,3 +95,7 @@ Against jinx-v2, 212.5/400 (+22 ± 22 over 400 games at 10+0.1; the interval cov
 ## jinx-v8
 
 About 2216 Elo on the Stockfish 19 UCI_Elo scale at 8+0.08 (95% interval 2150–2284 over 144 games), measured at commit 0ef945e. The Stockfish 17 estimate is about 2264 (2136–2390 over 32 games).
+
+## kratos-v1
+
+This version is focused on small optimizations.
