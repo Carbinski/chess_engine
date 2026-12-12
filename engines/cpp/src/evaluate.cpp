@@ -12,7 +12,8 @@ namespace {
 struct EvaluationState {
     int midgame = 0;
     int endgame = 0;
-    int material = 0;
+    int material_midgame = 0;
+    int material_endgame = 0;
 };
 
 EvaluationState evaluation_state;
@@ -37,7 +38,8 @@ int sign(chess::Color color) {
 void apply(EvaluationState& total, const EvaluationState& delta) {
     total.midgame += delta.midgame;
     total.endgame += delta.endgame;
-    total.material += delta.material;
+    total.material_midgame += delta.material_midgame;
+    total.material_endgame += delta.material_endgame;
 }
 
 EvaluationState add_piece(chess::PieceType type, chess::Color color, chess::Square sq) {
@@ -47,7 +49,8 @@ EvaluationState add_piece(chess::PieceType type, chess::Color color, chess::Squa
     return {
         s * weights::midgame_pst[piece][placed],
         s * weights::endgame_pst[piece][placed],
-        s * piece_value(type),
+        s * piece_value_midgame(type),
+        s * piece_value_endgame(type),
     };
 }
 
@@ -55,7 +58,8 @@ EvaluationState remove_piece(chess::PieceType type, chess::Color color, chess::S
     EvaluationState delta = add_piece(type, color, sq);
     delta.midgame = -delta.midgame;
     delta.endgame = -delta.endgame;
-    delta.material = -delta.material;
+    delta.material_midgame = -delta.material_midgame;
+    delta.material_endgame = -delta.material_endgame;
     return delta;
 }
 
@@ -72,8 +76,8 @@ int stack_top = 0;
 int evaluate(const chess::Board& board) {
     const int phase = game_phase(board);
     const PawnScore pawns = pawn_score(board);
-    return interpolate(evaluation_state.midgame + pawns.midgame,
-                       evaluation_state.endgame + pawns.endgame, phase) + evaluation_state.material;
+    return interpolate(evaluation_state.midgame + pawns.midgame + evaluation_state.material_midgame,
+                       evaluation_state.endgame + pawns.endgame + evaluation_state.material_endgame, phase);
 }
 
 void set_evaluation(const chess::Board& board) {
@@ -154,5 +158,13 @@ int mate_or_stalemate(const chess::Board& board) {
 }
 
 int piece_value(chess::PieceType type) {
-    return weights::piece_values[static_cast<int>(type)];
+    return weights::piece_values_naive[static_cast<int>(type)];
+}
+
+int piece_value_midgame(chess::PieceType type) {
+    return weights::piece_value_midgame[static_cast<int>(type)];
+}
+
+int piece_value_endgame(chess::PieceType type) {
+    return weights::piece_values_endgame[static_cast<int>(type)];
 }

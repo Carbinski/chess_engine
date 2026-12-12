@@ -13,7 +13,9 @@ static_assert(static_cast<int>(chess::PieceType::KING) == 5);
 static_assert(static_cast<int>(chess::PieceType::NONE) == 6);
 
 // Material values indexed by chess::PieceType (Pawn, Knight, Bishop, Rook, Queen, King, None).
-inline constexpr int piece_values[7] = {100, 300, 300, 500, 900, 0, 0};
+inline constexpr int piece_values_midgame[7] = {82, 337, 365, 477, 1025, 0, 0};
+inline constexpr int piece_values_endgame[7] = {94, 281, 297, 512, 936, 0, 0};
+inline constexpr int piece_values_naive[7] = {88, 309, 331, 495, 981, 0, 0};
 
 // Game-phase weights for tapered evaluation (0 = endgame, max_phase = opening/midgame).
 inline constexpr int knight_phase = 1;
