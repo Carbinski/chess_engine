@@ -1,4 +1,5 @@
 #include "evaluate.hpp"
+#include "bitboard.hpp"
 #include "eval_weights.hpp"
 #include "pawn_structure.hpp"
 
@@ -28,10 +29,6 @@ int interpolate(const int midgame, const int endgame, int phase) {
     return (midgame * phase + endgame * (weights::max_phase - phase)) / weights::max_phase;
 }
 
-int index(int sq, chess::Color color) {
-    return color == chess::Color::WHITE ? sq : sq ^ 56;
-}
-
 int sign(chess::Color color) {
     return color == chess::Color::WHITE ? 1 : -1;
 }
@@ -44,7 +41,7 @@ void apply(EvaluationState& total, const EvaluationState& delta) {
 
 EvaluationState add_piece(chess::PieceType type, chess::Color color, chess::Square sq) {
     const int piece = static_cast<int>(type);
-    const int placed = index(sq.index(), color);
+    const int placed = bits::relative_square(sq.index(), color);
     const int s = sign(color);
     return {
         s * weights::midgame_pst[piece][placed],
