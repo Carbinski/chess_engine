@@ -105,7 +105,7 @@ void make_move(const chess::Board& board, const chess::Move& move) {
             apply(delta, add_piece(move.promotionType(), mover, move.to()));
             
             // board.isCaptured() re-checks move.typeOf(); We know this isn't ENPASSANT
-            const chess::PieceType captured = board.at<chess:PieceType>(move.to());
+            const chess::PieceType captured = board.at<chess::PieceType>(move.to());
             if (captured != chess::PieceType::NONE) {
                 apply(delta, remove_piece(board.at<chess::PieceType>(move.to()), opponent, move.to()));
             }
@@ -119,7 +119,7 @@ void make_move(const chess::Board& board, const chess::Move& move) {
         default: {
             apply(delta, relocate_piece(board.at<chess::PieceType>(move.from()), mover, move.from(), move.to()));
             
-            const chess::PieceType captured = board.at<chess:PieceType>(move.to());
+            const chess::PieceType captured = board.at<chess::PieceType>(move.to());
             if (captured != chess::PieceType::NONE) {
                 apply(delta, remove_piece(board.at<chess::PieceType>(move.to()), opponent, move.to()));
             }
