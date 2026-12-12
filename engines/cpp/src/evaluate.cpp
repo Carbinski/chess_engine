@@ -42,6 +42,14 @@ void apply(EvaluationState& total, const EvaluationState& delta) {
     total.material_endgame += delta.material_endgame;
 }
 
+int piece_value_midgame(chess::PieceType type) {
+    return weights::piece_values_midgame[static_cast<int>(type)];
+}
+
+int piece_value_endgame(chess::PieceType type) {
+    return weights::piece_values_endgame[static_cast<int>(type)];
+}
+
 EvaluationState add_piece(chess::PieceType type, chess::Color color, chess::Square sq) {
     const int piece = static_cast<int>(type);
     const int placed = bits::relative_square(sq.index(), color);
@@ -159,12 +167,4 @@ int mate_or_stalemate(const chess::Board& board) {
 
 int piece_value(chess::PieceType type) {
     return weights::piece_values_naive[static_cast<int>(type)];
-}
-
-int piece_value_midgame(chess::PieceType type) {
-    return weights::piece_value_midgame[static_cast<int>(type)];
-}
-
-int piece_value_endgame(chess::PieceType type) {
-    return weights::piece_values_endgame[static_cast<int>(type)];
 }
