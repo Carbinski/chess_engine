@@ -176,4 +176,30 @@ inline constexpr int endgame_pst[6][64] = {
     },
 };
 
+// Signed piece-square scores with material included, indexed by [color][piece][square].
+// Black squares are mirrored so the lookup can use the board square directly.
+struct PieceSquareTables {
+    int midgame[2][6][64]{};
+    int endgame[2][6][64]{};
+};
+
+constexpr PieceSquareTables make_piece_square_tables() {
+    PieceSquareTables tables{};
+    for (int color = 0; color < 2; ++color) {
+        const int sign = color == static_cast<int>(chess::Color::WHITE) ? 1 : -1;
+        for (int piece = 0; piece < 6; ++piece) {
+            for (int sq = 0; sq < 64; ++sq) {
+                const int placed = color == static_cast<int>(chess::Color::WHITE) ? sq : sq ^ 56;
+                tables.midgame[color][piece][sq] =
+                    sign * (midgame_pst[piece][placed] + piece_values_midgame[piece]);
+                tables.endgame[color][piece][sq] =
+                    sign * (endgame_pst[piece][placed] + piece_values_endgame[piece]);
+            }
+        }
+    }
+    return tables;
+}
+
+inline constexpr PieceSquareTables piece_square_tables = make_piece_square_tables();
+
 }

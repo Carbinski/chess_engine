@@ -1,10 +1,8 @@
 #include "evaluate.hpp"
-#include "bitboard.hpp"
 #include "eval_weights.hpp"
 #include "pawn_structure.hpp"
 
 #include <algorithm>
-#include <vector>
 #include <array>
 
 namespace {
@@ -12,8 +10,6 @@ namespace {
 struct EvaluationState {
     int midgame = 0;
     int endgame = 0;
-    int material_midgame = 0;
-    int material_endgame = 0;
 };
 
 EvaluationState evaluation_state;
@@ -29,34 +25,18 @@ int interpolate(const int midgame, const int endgame, int phase) {
     return (midgame * phase + endgame * (weights::max_phase - phase)) / weights::max_phase;
 }
 
-int sign(chess::Color color) {
-    return color == chess::Color::WHITE ? 1 : -1;
-}
-
 void apply(EvaluationState& total, const EvaluationState& delta) {
     total.midgame += delta.midgame;
     total.endgame += delta.endgame;
-    total.material_midgame += delta.material_midgame;
-    total.material_endgame += delta.material_endgame;
-}
-
-int piece_value_midgame(chess::PieceType type) {
-    return weights::piece_values_midgame[static_cast<int>(type)];
-}
-
-int piece_value_endgame(chess::PieceType type) {
-    return weights::piece_values_endgame[static_cast<int>(type)];
 }
 
 EvaluationState add_piece(chess::PieceType type, chess::Color color, chess::Square sq) {
     const int piece = static_cast<int>(type);
-    const int placed = bits::relative_square(sq.index(), color);
-    const int s = sign(color);
+    const int side = static_cast<int>(color);
+    const int square = sq.index();
     return {
-        s * weights::midgame_pst[piece][placed],
-        s * weights::endgame_pst[piece][placed],
-        s * piece_value_midgame(type),
-        s * piece_value_endgame(type),
+        weights::piece_square_tables.midgame[side][piece][square],
+        weights::piece_square_tables.endgame[side][piece][square],
     };
 }
 
@@ -64,8 +44,6 @@ EvaluationState remove_piece(chess::PieceType type, chess::Color color, chess::S
     EvaluationState delta = add_piece(type, color, sq);
     delta.midgame = -delta.midgame;
     delta.endgame = -delta.endgame;
-    delta.material_midgame = -delta.material_midgame;
-    delta.material_endgame = -delta.material_endgame;
     return delta;
 }
 
@@ -81,8 +59,8 @@ int stack_top = 0;
 
 int evaluate(const chess::Board& board) {
     const PawnScore pawns = pawn_score(board);
-    return interpolate(evaluation_state.midgame + pawns.midgame + evaluation_state.material_midgame,
-                       evaluation_state.endgame + pawns.endgame + evaluation_state.material_endgame, clamped_phase());
+    return interpolate(evaluation_state.midgame + pawns.midgame,
+                       evaluation_state.endgame + pawns.endgame, clamped_phase());
 }
 
 void set_evaluation(const chess::Board& board) {
