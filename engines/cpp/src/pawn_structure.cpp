@@ -2,6 +2,7 @@
 #include "eval_weights.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 
 namespace {
@@ -98,25 +99,17 @@ bool connected_passer(chess::Color us, chess::Square sq, chess::Bitboard our_paw
     return false;
 }
 
-struct Passer {
-    std::uint8_t square = 0;
-    std::uint8_t color = 0;
-    std::uint8_t rank = 0;
-};
-
 struct PawnEntry {
-    std::uint64_t key = 0;
-    int midgame = 0;
-    int endgame = 0;
-    std::uint8_t passer_count = 0;
-    Passer passers[16]{};
-};
+    std::uint64_t white_pawns = 0;
+    std::uint64_t black_pawns = 0;
+    std::uint64_t passed = 0;
+    std::int16_t midgame = 0;
+    std::int16_t endgame = 0;
+}; 
+static_assert(sizeof(PawnEntry) == 32); // 32 bytes = 1/2 of 64-byte cache line
 
-PawnScore score_side(const chess::Board& board, chess::Color us, PawnEntry& entry) {
+PawnScore score_side(chess::Color us, chess::Bitboard our_pawns, chess::Bitboard enemy_pawns, PawnEntry& entry) {
     PawnScore score;
-    const chess::Bitboard our_pawns = board.pieces(chess::PieceType::PAWN, us);
-    const chess::Bitboard enemy_pawns = board.pieces(chess::PieceType::PAWN, ~us);
-
     chess::Bitboard remaining = our_pawns;
     while (remaining) {
         const chess::Square sq(remaining.pop());
@@ -126,10 +119,7 @@ PawnScore score_side(const chess::Board& board, chess::Color us, PawnEntry& entr
         const int rank = relative_rank(us, sq);
         score.midgame += weights::passed_midgame[rank];
         score.endgame += weights::passed_endgame[rank];
-        Passer& passer = entry.passers[entry.passer_count++];
-        passer.square = static_cast<std::uint8_t>(sq.index());
-        passer.color = static_cast<std::uint8_t>(static_cast<int>(us));
-        passer.rank = static_cast<std::uint8_t>(rank);
+        entry.passed |= std::uint64_t{1} << sq.index();
         if (supported_passer(us, sq, our_pawns)) {
             score.midgame += weights::passed_supported_midgame;
             score.endgame += weights::passed_supported_endgame;
@@ -142,63 +132,78 @@ PawnScore score_side(const chess::Board& board, chess::Color us, PawnEntry& entr
     return score;
 }
 
-
-PawnScore blocked_and_king_race(const chess::Board& board, const PawnEntry& entry) {
+PawnScore score_passer_pieces(chess::Color us, chess::Bitboard passers, chess::Bitboard occupied,
+                              chess::Square our_king, chess::Square enemy_king) {
     PawnScore score;
-    const chess::Square white_king = board.kingSq(chess::Color::WHITE);
-    const chess::Square black_king = board.kingSq(chess::Color::BLACK);
-    for (int i = 0; i < entry.passer_count; ++i) {
-        const Passer& passer = entry.passers[i];
-        const chess::Color us(passer.color);
-        const int sign = us == chess::Color::WHITE ? 1 : -1;
-        const chess::Square sq(passer.square);
+    const int step = us == chess::Color::WHITE ? 8 : -8;
+    while (passers) {
+        const chess::Square sq(passers.pop());
+        const int rank = relative_rank(us, sq);
         // A blocked next square keeps half the rank bonus.
-        const int block = sq.index() + (us == chess::Color::WHITE ? 8 : -8);
-        if (block >= 0 && block < 64 && board.occ().check(block)) {
-            const int midgame = weights::passed_midgame[passer.rank];
-            const int endgame = weights::passed_endgame[passer.rank];
-            score.midgame -= sign * (midgame - midgame / 2);
-            score.endgame -= sign * (endgame - endgame / 2);
+        const int block = sq.index() + step;
+        if (block >= 0 && block < 64 && occupied.check(block)) {
+            const int midgame = weights::passed_midgame[rank];
+            const int endgame = weights::passed_endgame[rank];
+            score.midgame -= midgame - midgame / 2;
+            score.endgame -= endgame - endgame / 2;
         }
-        if (passer.rank >= weights::passed_king_min_rank) {
+        if (rank >= weights::passed_king_min_rank) {
             const chess::Square promo = promotion_square(us, sq);
-            const int white_distance = king_distance(white_king, promo);
-            const int black_distance = king_distance(black_king, promo);
-            const int race = us == chess::Color::WHITE ? black_distance - white_distance
-                                                       : white_distance - black_distance;
-            score.endgame += sign * race * static_cast<int>(passer.rank) * weights::passed_king_scale;
+            const int race = king_distance(enemy_king, promo) - king_distance(our_king, promo);
+            score.endgame += race * rank * weights::passed_king_scale;
         }
     }
     return score;
 }
 
-
-std::uint64_t pawn_key(const chess::Board& board) {
-    std::uint64_t key = board.pieces(chess::PieceType::PAWN, chess::Color::WHITE).getBits();
-    key ^= board.pieces(chess::PieceType::PAWN, chess::Color::BLACK).getBits() * 0x9E3779B97F4A7C15ULL;
-    return key == 0 ? 1 : key;
-}
-
-void fill_pawn_entry(const chess::Board& board, std::uint64_t key, PawnEntry& entry) {
-    entry = {};
-    entry.key = key;
-    const PawnScore white = score_side(board, chess::Color::WHITE, entry);
-    const PawnScore black = score_side(board, chess::Color::BLACK, entry);
-    entry.midgame = white.midgame - black.midgame;
-    entry.endgame = white.endgame - black.endgame;
+PawnScore blocked_and_king_race(const chess::Board& board, const PawnEntry& entry) {
+    if (entry.passed == 0) {
+        return {};
+    }
+    const chess::Bitboard occupied = board.occ();
+    const chess::Square white_king = board.kingSq(chess::Color::WHITE);
+    const chess::Square black_king = board.kingSq(chess::Color::BLACK);
+    const PawnScore white = score_passer_pieces(
+        chess::Color::WHITE, chess::Bitboard(entry.passed & entry.white_pawns), occupied, white_king, black_king);
+    const PawnScore black = score_passer_pieces(
+        chess::Color::BLACK, chess::Bitboard(entry.passed & entry.black_pawns), occupied, black_king, white_king);
+    return {white.midgame - black.midgame, white.endgame - black.endgame};
 }
 
 constexpr int pawn_table_bits = 14;
 constexpr int pawn_table_size = 1 << pawn_table_bits;
 PawnEntry pawn_table[pawn_table_size];
 
+std::size_t pawn_table_index(std::uint64_t white_pawns, std::uint64_t black_pawns) {
+    const std::uint64_t hash =
+        (white_pawns * 0x9E3779B97F4A7C15ULL) ^ (black_pawns * 0xBF58476D1CE4E5B9ULL);
+    return static_cast<std::size_t>(hash >> (64 - pawn_table_bits));
+}
+
+void fill_pawn_entry(std::uint64_t white_pawns, std::uint64_t black_pawns, PawnEntry& entry) {
+    entry.white_pawns = white_pawns;
+    entry.black_pawns = black_pawns;
+    entry.passed = 0;
+    const chess::Bitboard white_bb(white_pawns);
+    const chess::Bitboard black_bb(black_pawns);
+    const PawnScore white = score_side(chess::Color::WHITE, white_bb, black_bb, entry);
+    const PawnScore black = score_side(chess::Color::BLACK, black_bb, white_bb, entry);
+    entry.midgame = static_cast<std::int16_t>(white.midgame - black.midgame);
+    entry.endgame = static_cast<std::int16_t>(white.endgame - black.endgame);
+}
+
 }
 
 PawnScore pawn_score(const chess::Board& board) {
-    const std::uint64_t key = pawn_key(board);
-    PawnEntry& entry = pawn_table[(key * 0x9E3779B97F4A7C15ULL) >> (64 - pawn_table_bits)];
-    if (entry.key != key) {
-        fill_pawn_entry(board, key, entry);
+    const std::uint64_t white_pawns = board.pieces(chess::PieceType::PAWN, chess::Color::WHITE).getBits();
+    const std::uint64_t black_pawns = board.pieces(chess::PieceType::PAWN, chess::Color::BLACK).getBits();
+    if ((white_pawns | black_pawns) == 0) {
+        return {};
+    }
+
+    PawnEntry& entry = pawn_table[pawn_table_index(white_pawns, black_pawns)];
+    if (entry.white_pawns != white_pawns || entry.black_pawns != black_pawns) {
+        fill_pawn_entry(white_pawns, black_pawns, entry);
     }
 
     PawnScore score{entry.midgame, entry.endgame};
