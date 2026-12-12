@@ -98,7 +98,8 @@ About 2216 Elo on the Stockfish 19 UCI_Elo scale at 8+0.08 (95% interval 2150–
 
 ## kratos-v1
 
-This version is focused on small optimizations; Improved connected_passer calculation
+This version is focused on small optimizations; Improved connected_passer calculation.
 
 ## kratos-v2
 
+Replaces unecessary isCaptured() check.
