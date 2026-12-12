@@ -40,16 +40,8 @@ bool supported_passer(chess::Color us, chess::Square sq, chess::Bitboard our_paw
     return !(chess::attacks::pawn(~us, sq) & our_pawns).empty();
 }
 
-bool connected_passer(chess::Color us, chess::Square sq, chess::Bitboard our_pawns,
-                      chess::Bitboard enemy_pawns) {
-    chess::Bitboard neighbors = our_pawns & masks.connected[sq.index()];
-    while (neighbors) {
-        const chess::Square other(neighbors.pop());
-        if (is_passed_pawn(us, other, enemy_pawns)) {
-            return true;
-        }
-    }
-    return false;
+bool connected_passer(chess::Square sq, chess::Bitboard passed) {
+    return !(passed & masks.connected[sq.index()]).empty();
 }
 
 struct PawnEntry {
@@ -63,12 +55,18 @@ static_assert(sizeof(PawnEntry) == 32); // 32 bytes = 1/2 of 64-byte cache line
 
 PawnScore score_side(chess::Color us, chess::Bitboard our_pawns, chess::Bitboard enemy_pawns, PawnEntry& entry) {
     PawnScore score;
+    chess::Bitboard passed;
     chess::Bitboard remaining = our_pawns;
     while (remaining) {
         const chess::Square sq(remaining.pop());
-        if (!is_passed_pawn(us, sq, enemy_pawns)) {
-            continue;
+        if (is_passed_pawn(us, sq, enemy_pawns)) {
+            passed = bits::with_square(passed, sq);
         }
+    }
+
+    remaining = passed;
+    while (remaining) {
+        const chess::Square sq(remaining.pop());
         const int rank = bits::relative_rank(us, sq);
         score.midgame += weights::passed_midgame[rank];
         score.endgame += weights::passed_endgame[rank];
@@ -77,7 +75,7 @@ PawnScore score_side(chess::Color us, chess::Bitboard our_pawns, chess::Bitboard
             score.midgame += weights::passed_supported_midgame;
             score.endgame += weights::passed_supported_endgame;
         }
-        if (connected_passer(us, sq, our_pawns, enemy_pawns)) {
+        if (connected_passer(sq, passed)) {
             score.midgame += weights::passed_connected_midgame;
             score.endgame += weights::passed_connected_endgame;
         }
