@@ -107,3 +107,7 @@ Replaces unecessary isCaptured() check.
 ## kratos-v3
 
 Update evaluation stack from using vector to array of size 256 to reduce overhead
+
+## kratos-v4
+
+Updated material value to use fine tuned PeSTo values.
