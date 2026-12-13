@@ -3,7 +3,6 @@
 #include "pawn_structure.hpp"
 
 #include <algorithm>
-#include <array>
 
 namespace {
 
@@ -13,9 +12,7 @@ struct EvaluationState {
 };
 
 EvaluationState evaluation_state;
-std::array<EvaluationState, max_stack_depth> evaluation_stack{};
 int phase = 0;
-std::array<int, max_stack_depth> phase_stack{};
 
 int clamped_phase() {
     return std::min(phase, weights::max_phase);
@@ -53,9 +50,61 @@ EvaluationState relocate_piece(chess::PieceType type, chess::Color color, chess:
     return delta;
 }
 
+struct MoveDelta {
+    EvaluationState score;
+    int phase = 0;
+};
+
+// The move is still unplayed. sideToMove, the piece on from, and a captured piece on to are read from this board.
+MoveDelta move_delta(const chess::Board& board, const chess::Move& move) {
+    const chess::Color mover = board.sideToMove();
+    const chess::Color opponent = ~mover;
+    MoveDelta delta;
+
+    switch (move.typeOf()) {
+        case chess::Move::CASTLING: {
+            const bool king_side = move.to() > move.from();
+            apply(delta.score, relocate_piece(chess::PieceType::KING, mover, move.from(),
+                                              chess::Square::castling_king_square(king_side, mover)));
+            apply(delta.score, relocate_piece(chess::PieceType::ROOK, mover, move.to(),
+                                              chess::Square::castling_rook_square(king_side, mover)));
+            break;
+        }
+        case chess::Move::PROMOTION: {
+            const chess::PieceType type = move.promotionType();
+            apply(delta.score, remove_piece(chess::PieceType::PAWN, mover, move.from()));
+            apply(delta.score, add_piece(type, mover, move.to()));
+            delta.phase += weights::piece_phases[static_cast<int>(type)];
+
+            // board.isCaptured() re-checks move.typeOf(); We know this isn't ENPASSANT
+            const chess::PieceType captured = board.at<chess::PieceType>(move.to());
+            if (captured != chess::PieceType::NONE) {
+                delta.phase -= weights::piece_phases[static_cast<int>(captured)];
+                apply(delta.score, remove_piece(captured, opponent, move.to()));
+            }
+            break;
+        }
+        case chess::Move::ENPASSANT: {
+            apply(delta.score, relocate_piece(chess::PieceType::PAWN, mover, move.from(), move.to()));
+            apply(delta.score, remove_piece(chess::PieceType::PAWN, opponent, move.to().ep_square()));
+            break;
+        }
+        default: {
+            apply(delta.score, relocate_piece(board.at<chess::PieceType>(move.from()), mover, move.from(), move.to()));
+
+            const chess::PieceType captured = board.at<chess::PieceType>(move.to());
+            if (captured != chess::PieceType::NONE) {
+                delta.phase -= weights::piece_phases[static_cast<int>(captured)];
+                apply(delta.score, remove_piece(captured, opponent, move.to()));
+            }
+            break;
+        }
+    }
+
+    return delta;
 }
 
-int stack_top = 0;
+}
 
 int evaluate(const chess::Board& board) {
     const PawnScore pawns = pawn_score(board);
@@ -65,7 +114,6 @@ int evaluate(const chess::Board& board) {
 
 void set_evaluation(const chess::Board& board) {
     evaluation_state = {};
-    stack_top = 0;
     phase = 0;
 
     chess::Bitboard occupied = board.occ();
@@ -77,60 +125,17 @@ void set_evaluation(const chess::Board& board) {
     }
 }
 
-// The move is still unplayed. sideToMove, the piece on from, and a captured piece on to are read from this board.
 void make_move(const chess::Board& board, const chess::Move& move) {
-    const chess::Color mover = board.sideToMove();
-    const chess::Color opponent = ~mover;
-    EvaluationState delta;
-    phase_stack[stack_top] = phase;
-
-    switch (move.typeOf()) {
-        case chess::Move::CASTLING: {
-            const bool king_side = move.to() > move.from();
-            apply(delta, relocate_piece(chess::PieceType::KING, mover, move.from(),
-                                        chess::Square::castling_king_square(king_side, mover)));
-            apply(delta, relocate_piece(chess::PieceType::ROOK, mover, move.to(),
-                                        chess::Square::castling_rook_square(king_side, mover)));
-            break;
-        }
-        case chess::Move::PROMOTION: {
-            const chess::PieceType type = move.promotionType();
-            apply(delta, remove_piece(chess::PieceType::PAWN, mover, move.from()));
-            apply(delta, add_piece(type, mover, move.to()));
-            phase += weights::piece_phases[static_cast<int>(type)];
-            
-            // board.isCaptured() re-checks move.typeOf(); We know this isn't ENPASSANT
-            const chess::PieceType captured = board.at<chess::PieceType>(move.to());
-            if (captured != chess::PieceType::NONE) {
-                phase -= weights::piece_phases[static_cast<int>(captured)];
-                apply(delta, remove_piece(board.at<chess::PieceType>(move.to()), opponent, move.to()));
-            }
-            break;
-        }
-        case chess::Move::ENPASSANT: {
-            apply(delta, relocate_piece(chess::PieceType::PAWN, mover, move.from(), move.to()));
-            apply(delta, remove_piece(chess::PieceType::PAWN, opponent, move.to().ep_square()));
-            break;
-        }
-        default: {
-            apply(delta, relocate_piece(board.at<chess::PieceType>(move.from()), mover, move.from(), move.to()));
-            
-            const chess::PieceType captured = board.at<chess::PieceType>(move.to());
-            if (captured != chess::PieceType::NONE) {
-                phase -= weights::piece_phases[static_cast<int>(captured)];
-                apply(delta, remove_piece(board.at<chess::PieceType>(move.to()), opponent, move.to()));
-            }
-            break;
-        }
-    }
-
-    evaluation_stack[stack_top++] = evaluation_state;
-    apply(evaluation_state, delta);
+    const MoveDelta delta = move_delta(board, move);
+    apply(evaluation_state, delta.score);
+    phase += delta.phase;
 }
 
-void unmake_move(const chess::Move&) {
-    evaluation_state = evaluation_stack[--stack_top];
-    phase = phase_stack[stack_top];
+void unmake_move(const chess::Board& board, const chess::Move& move) {
+    const MoveDelta delta = move_delta(board, move);
+    evaluation_state.midgame -= delta.score.midgame;
+    evaluation_state.endgame -= delta.score.endgame;
+    phase -= delta.phase;
 }
 
 bool is_insufficient_material(const chess::Board& board) {

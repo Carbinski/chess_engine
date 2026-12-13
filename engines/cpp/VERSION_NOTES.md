@@ -106,7 +106,7 @@ Replaces unecessary isCaptured() check.
 
 ## kratos-v3
 
-Update evaluation stack from using vector to array of size 256 to reduce overhead
+Update evaluation stack from using vector to array of size 256 to reduce overhead; Ended up slowing down the engine, likely because of the extra checks stack_top checks
 
 ## kratos-v4
 
@@ -115,3 +115,11 @@ Updated material value to use fine tuned PeSTo values.
 ## kratos-v5
 
 Iteratively calculate the game phase.
+
+## kratos-v6
+
+Precomputes signed piece-square scores with material included, indexed by color, piece, and square. About 2.6% faster than kratos-v5 on 32 two-second searches: 12.04 million nodes per second against 11.74 million. The two versions chose the same move and score on each search.
+
+## kratos-v7
+
+Undo evaluation stack

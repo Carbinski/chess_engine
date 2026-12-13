@@ -7,12 +7,11 @@ void set_evaluation(const chess::Board& board);
 
 // The move is still unplayed. sideToMove, the piece on from, and a captured piece on to are read from this board.
 void make_move(const chess::Board& board, const chess::Move& move);
-void unmake_move(const chess::Move& move);
+// The board has already been restored to the position before the move.
+void unmake_move(const chess::Board& board, const chess::Move& move);
 
 // Checkmate, before search counts the plies.
 inline constexpr int checkmate_score = 1'000'000;
-inline constexpr int max_stack_depth = 256;
-extern int stack_top;
 
 bool is_insufficient_material(const chess::Board& board);
 bool is_path_draw(const chess::Board& board);

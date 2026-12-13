@@ -93,7 +93,7 @@ chess::Move Kratos::select_move(const chess::Board& board, std::optional<int> ti
             const int eval = with_mate_distance(
                 search(position, depth - 1, ply.alpha, ply.beta, move_index == 0, true));
             position.unmakeMove(move);
-            unmake_move(move);
+            unmake_move(position, move);
             if (out_of_time_) {
                 break;
             }
@@ -131,7 +131,7 @@ chess::Move Kratos::select_move(const chess::Board& board, std::optional<int> ti
 
 int Kratos::search(chess::Board& board, int depth, int alpha, int beta, bool is_principal_variation,
                    bool allow_null) {
-    if (depth <= 0 || stack_top >= max_stack_depth - 1) {
+    if (depth <= 0) {
         return quiescence(board, alpha, beta);
     }
 
@@ -170,7 +170,7 @@ int Kratos::search(chess::Board& board, int depth, int alpha, int beta, bool is_
         const int eval = with_mate_distance(
             search(board, depth - 1, ply.alpha, ply.beta, is_principal_variation && move_index == 0, true));
         board.unmakeMove(move);
-        unmake_move(move);
+        unmake_move(board, move);
         if (out_of_time_) {
             return 0;
         }
@@ -233,11 +233,6 @@ int Kratos::quiescence(Board& board, int alpha, int beta) {
     }
     if (is_path_draw(board)) return 0;
 
-    // Out of space on evaluation stack
-    if (stack_top >= max_stack_depth - 1) {
-        return evaluate(board);
-    }
-
     Ply ply = Ply::start(white_to_move, alpha, beta);
     if (!in_check) {
         ply.apply_eval(evaluate(board), Move::NO_MOVE);
@@ -254,7 +249,7 @@ int Kratos::quiescence(Board& board, int alpha, int beta) {
         board.makeMove(move);
         const int eval = with_mate_distance(quiescence(board, ply.alpha, ply.beta));
         board.unmakeMove(move);
-        unmake_move(move);
+        unmake_move(board, move);
         if (out_of_time_) {
             return 0;
         }
