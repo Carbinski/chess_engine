@@ -122,4 +122,4 @@ Precomputes signed piece-square scores with material included, indexed by color,
 
 ## kratos-v7
 
-Undo evaluation stack
+Undoes each move's evaluation change on unmake, instead of restoring a saved evaluation stack. On two sets of 32 two-second searches, speed was about the same as kratos-v6: 12.35 million nodes per second against 12.33 million, then 12.63 million against 12.58 million. At the same depth, the two versions chose the same move and score.
