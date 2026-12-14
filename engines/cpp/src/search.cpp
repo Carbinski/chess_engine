@@ -60,7 +60,7 @@ chess::Move Kratos::select_move(const chess::Board& board, std::optional<int> ti
     move_ordering_.clear();
 
     Board position = board;
-    set_evaluation(position);
+    evaluator_.set(position);
 
     Movelist moves;
     movegen::legalmoves(moves, position);
@@ -88,12 +88,12 @@ chess::Move Kratos::select_move(const chess::Board& board, std::optional<int> ti
                 break;
             }
 
-            make_move(position, move);
+            evaluator_.make_move(position, move);
             position.makeMove(move);
             const int eval = with_mate_distance(
                 search(position, depth - 1, ply.alpha, ply.beta, move_index == 0, true));
             position.unmakeMove(move);
-            unmake_move(position, move);
+            evaluator_.unmake_move(position, move);
             if (out_of_time_) {
                 break;
             }
@@ -165,12 +165,12 @@ int Kratos::search(chess::Board& board, int depth, int alpha, int beta, bool is_
             break;
         }
         const Move move = *picked;
-        make_move(board, move);
+        evaluator_.make_move(board, move);
         board.makeMove(move);
         const int eval = with_mate_distance(
             search(board, depth - 1, ply.alpha, ply.beta, is_principal_variation && move_index == 0, true));
         board.unmakeMove(move);
-        unmake_move(board, move);
+        evaluator_.unmake_move(board, move);
         if (out_of_time_) {
             return 0;
         }
@@ -235,7 +235,7 @@ int Kratos::quiescence(Board& board, int alpha, int beta) {
 
     Ply ply = Ply::start(white_to_move, alpha, beta);
     if (!in_check) {
-        ply.apply_eval(evaluate(board), Move::NO_MOVE);
+        ply.apply_eval(evaluator_.evaluate(board), Move::NO_MOVE);
         if (ply.result() == Ply::Result::Cutoff) {
             return ply.best_eval;
         }
@@ -245,11 +245,11 @@ int Kratos::quiescence(Board& board, int alpha, int beta) {
     MoveOrdering::Picker picker = move_ordering_.pick(moves, Move::NO_MOVE, board);
     while (const std::optional<Move> picked = picker.next()) {
         const Move move = *picked;
-        make_move(board, move);
+        evaluator_.make_move(board, move);
         board.makeMove(move);
         const int eval = with_mate_distance(quiescence(board, ply.alpha, ply.beta));
         board.unmakeMove(move);
-        unmake_move(board, move);
+        evaluator_.unmake_move(board, move);
         if (out_of_time_) {
             return 0;
         }

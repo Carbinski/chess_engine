@@ -1,6 +1,7 @@
 #pragma once
 
 #include "chess.hpp"
+#include "evaluate.hpp"
 #include "move_ordering.hpp"
 #include "transposition.hpp"
 
@@ -51,4 +52,5 @@ private:
     SearchCounters counters_;
     Transposition transposition_table_;
     MoveOrdering move_ordering_;
+    Evaluator evaluator_;
 };
