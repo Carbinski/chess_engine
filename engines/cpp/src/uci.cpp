@@ -72,6 +72,8 @@ void UciSession::go(const std::string& line) {
 
     std::optional<int> wtime;
     std::optional<int> btime;
+    std::optional<int> winc;
+    std::optional<int> binc;
     std::optional<int> movetime;
     while (in >> token) {
         int value = 0;
@@ -79,17 +81,22 @@ void UciSession::go(const std::string& line) {
             wtime = value;
         } else if (token == "btime" && (in >> value)) {
             btime = value;
+        } else if (token == "winc" && (in >> value)) {
+            winc = value;
+        } else if (token == "binc" && (in >> value)) {
+            binc = value;
         } else if (token == "movetime" && (in >> value)) {
             movetime = value;
-        } else if (token == "winc" || token == "binc" || token == "movestogo" || token == "depth" ||
-                   token == "nodes" || token == "mate") {
+        } else if (token == "movestogo" || token == "depth" || token == "nodes" || token == "mate") {
             in >> value;
         }
     }
 
     const std::optional<int> time_remaining =
         movetime ? movetime : (board_.sideToMove() == Color::WHITE ? wtime : btime);
-    const Move move = engine_.select_move(board_, time_remaining);
+    const std::optional<int> time_increment =
+        movetime ? movetime : (board_.sideToMove() == Color::WHITE ? winc : binc);
+    const Move move = engine_.select_move(board_, time_remaining, time_increment);
     if (move == Move::NO_MOVE) {
         send("bestmove 0000");
         return;

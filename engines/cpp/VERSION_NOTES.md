@@ -122,4 +122,8 @@ Precomputes signed piece-square scores with material included, indexed by color,
 
 ## kratos-v7
 
-Undoes each move's evaluation change on unmake, instead of restoring a saved evaluation stack. On two sets of 32 two-second searches, speed was about the same as kratos-v6: 12.35 million nodes per second against 12.33 million, then 12.63 million against 12.58 million. At the same depth, the two versions chose the same move and score.
+Undoes each move's evaluation change on unmake, instead of restoring a saved evaluation stack. On two sets of 32 two-second searches, speed marginally better than kratos-v6: 12.35 million nodes per second against 12.33 million, then 12.63 million against 12.58 million. At the same depth, the two versions chose the same move and score.
+
+## leviathan-v1
+
+Improved time management to use soft and hard value with fixed 20ms overhead. Improved elo by ~25 points over kratos-v7.

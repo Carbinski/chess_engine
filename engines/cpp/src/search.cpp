@@ -51,9 +51,11 @@ void log_completed_search(std::string_view engine_name,
 
 Kratos::Kratos() {}
 
-chess::Move Kratos::select_move(const chess::Board& board, std::optional<int> time_remaining_ms) {
+chess::Move Kratos::select_move(const chess::Board& board, std::optional<int> time_remaining_ms, std::optional<int> time_increment_ms) {
     start_ = std::chrono::steady_clock::now();
-    budget_ms_ = time_remaining_ms.value_or(0) / 75;
+    time_increment_ms = time_increment_ms.value_or(0) - time_overhead_;
+    int soft_budget_ms = (time_remaining_ms.value_or(0) / 20) + ((time_increment_ms.value_or(0) * 3) / 4);
+    budget_ms_ = std::min(time_remaining_ms.value_or(0) / 2, soft_budget_ms * 3) + time_overhead_;
     out_of_time_ = false;
     counters_ = {};
     counters_.nodes = 1;  // root; search() and quiescence() count every position below it
