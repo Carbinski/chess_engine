@@ -160,4 +160,15 @@ tools/fastchess/fastchess \
 
 If two versions differ only by eval weights or search parameters, a data file next to the binary is enough. When search or the board changes, freeze a new binary.
 
+The working engine also accepts `setoption`. Defaults assume the process starts at the repo root:
+
+```text
+option name OwnBook type check default true
+option name BookFile type string default books/Performance.bin
+option name SyzygyPath type string default tablebases/syzygy
+option name SyzygyProbeLimit type spin default 5 min 0 max 5
+```
+
+`OwnBook` plays a Polyglot book move at the root when the position is in `BookFile`. `SyzygyPath` is a directory of 3–5 piece `.rtbw` and `.rtbz` files. Root tablebase positions use DTZ; search nodes use WDL. Missing files fall through to search.
+
 The 13 December 2026 round robin of the latest major versions is in `TOURNAMENT_2026-12-13.md`.

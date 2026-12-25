@@ -18,6 +18,7 @@ public:
 
 private:
     void send(std::string_view line) const;
+    void set_option(const std::string& line);
     void set_position(const std::string& line);
     void go(const std::string& line);
 
@@ -27,6 +28,33 @@ private:
 
 void UciSession::send(std::string_view line) const {
     std::cout << line << std::endl;
+}
+
+void UciSession::set_option(const std::string& line) {
+    std::istringstream in(line);
+    std::string token;
+    in >> token;  // setoption
+    if (!(in >> token) || token != "name") {
+        return;
+    }
+
+    std::string name;
+    while (in >> token && token != "value") {
+        if (!name.empty()) {
+            name.push_back(' ');
+        }
+        name += token;
+    }
+    if (name.empty()) {
+        return;
+    }
+
+    std::string value;
+    std::getline(in, value);
+    if (!value.empty() && value.front() == ' ') {
+        value.erase(value.begin());
+    }
+    engine_.set_option(name, value);
 }
 
 void UciSession::set_position(const std::string& line) {
@@ -121,6 +149,7 @@ void UciSession::run() {
         if (command == "uci") {
             send(std::string("id name ") + std::string(engine_.name()));
             send("id author chess_engine");
+            engine_.print_options();
             send("uciok");
         } else if (command == "isready") {
             send("readyok");
@@ -128,6 +157,8 @@ void UciSession::run() {
             board_.setFen(constants::STARTPOS);
             engine_.new_game();
             logging::begin_game();
+        } else if (command == "setoption") {
+            set_option(line);
         } else if (command == "position") {
             set_position(line);
         } else if (command == "go") {

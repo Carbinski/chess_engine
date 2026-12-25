@@ -5,9 +5,11 @@
 #include "search_util.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <exception>
 #include <iostream>
 #include <optional>
+#include <string>
 
 using namespace chess;
 
@@ -47,9 +49,36 @@ void log_completed_search(std::string_view engine_name,
     logging::log_search(std::move(stats));
 }
 
+bool parse_bool(std::string_view value, bool fallback) {
+    std::string lowered(value);
+    std::transform(lowered.begin(), lowered.end(), lowered.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (lowered == "true" || lowered == "1" || lowered == "on") {
+        return true;
+    }
+    if (lowered == "false" || lowered == "0" || lowered == "off") {
+        return false;
+    }
+    return fallback;
 }
 
-Leviathan::Leviathan() {}
+}  // namespace
+
+Leviathan::Leviathan() {
+    load_book();
+    load_tablebase();
+}
+
+void Leviathan::load_book() {
+    book_.clear();
+    if (own_book_) {
+        book_.load(book_file_);
+    }
+}
+
+void Leviathan::load_tablebase() {
+    tablebase_.init(syzygy_path_);
+}
 
 chess::Move Leviathan::select_move(const chess::Board& board, std::optional<int> time_remaining_ms, std::optional<int> time_increment_ms, std::optional<int> movetime_ms) {
     start_ = std::chrono::steady_clock::now();
@@ -81,6 +110,21 @@ chess::Move Leviathan::select_move(const chess::Board& board, std::optional<int>
         return Move::NO_MOVE;
     }
 
+    if (own_book_) {
+        if (const std::optional<Move> book_move = book_.probe(position)) {
+            log_completed_search(name(), board, 0, counters_, budget_ms_, false, std::nullopt,
+                                 *book_move, start_);
+            return *book_move;
+        }
+    }
+
+    if (const std::optional<Move> tb_move = tablebase_.probe_root(position)) {
+        const std::optional<int> tb_score = tablebase_.probe_wdl(position, 0);
+        log_completed_search(name(), board, 0, counters_, budget_ms_, false, tb_score,
+                             *tb_move, start_);
+        return *tb_move;
+    }
+
     Move best_move = moves[0];
     std::optional<int> committed_eval;
     int depth_completed = 0;
@@ -102,7 +146,7 @@ chess::Move Leviathan::select_move(const chess::Board& board, std::optional<int>
             evaluator_.make_move(position, move);
             position.makeMove(move);
             const int eval = with_mate_distance(
-                search(position, depth - 1, ply.alpha, ply.beta, move_index == 0, true));
+                search(position, depth - 1, ply.alpha, ply.beta, 1, move_index == 0, true));
             position.unmakeMove(move);
             evaluator_.unmake_move(position, move);
             if (out_of_time_) {
@@ -146,10 +190,14 @@ chess::Move Leviathan::select_move(const chess::Board& board, std::optional<int>
     return best_move;
 }
 
-int Leviathan::search(chess::Board& board, int depth, int alpha, int beta, bool is_principal_variation,
-                   bool allow_null) {
+std::optional<int> Leviathan::probe_tablebase(const chess::Board& board, int ply) {
+    return tablebase_.probe_wdl(board, ply);
+}
+
+int Leviathan::search(chess::Board& board, int depth, int alpha, int beta, int ply_from_root,
+                   bool is_principal_variation, bool allow_null) {
     if (depth <= 0) {
-        return quiescence(board, alpha, beta);
+        return quiescence(board, alpha, beta, ply_from_root);
     }
 
     ++counters_.nodes;
@@ -162,11 +210,16 @@ int Leviathan::search(chess::Board& board, int depth, int alpha, int beta, bool 
     if (is_path_draw(board)) return 0;
 
     const std::uint64_t hash = board.hash();
+    if (const std::optional<int> tb_score = probe_tablebase(board, ply_from_root)) {
+        store_tt(hash, depth, *tb_score, alpha, beta, Move::NO_MOVE);
+        return *tb_score;
+    }
+
     const TtHit hit = probe_tt(hash, depth, alpha, beta);
     if (hit.cutoff) return *hit.cutoff;
 
     if (allow_null && !is_principal_variation) {
-        if (const std::optional<int> cutoff = null_cutoff(board, depth, alpha, beta)) {
+        if (const std::optional<int> cutoff = null_cutoff(board, depth, alpha, beta, ply_from_root)) {
             ++counters_.null_cutoffs;
             store_tt(hash, depth, *cutoff, alpha, beta, hit.hash_move);
             return *cutoff;
@@ -185,7 +238,8 @@ int Leviathan::search(chess::Board& board, int depth, int alpha, int beta, bool 
         evaluator_.make_move(board, move);
         board.makeMove(move);
         const int eval = with_mate_distance(
-            search(board, depth - 1, ply.alpha, ply.beta, is_principal_variation && move_index == 0, true));
+            search(board, depth - 1, ply.alpha, ply.beta, ply_from_root + 1,
+                   is_principal_variation && move_index == 0, true));
         board.unmakeMove(move);
         evaluator_.unmake_move(board, move);
         if (out_of_time_) {
@@ -209,7 +263,7 @@ int Leviathan::search(chess::Board& board, int depth, int alpha, int beta, bool 
     return ply.best_eval;
 }
 
-std::optional<int> Leviathan::null_cutoff(chess::Board& board, int depth, int alpha, int beta) {
+std::optional<int> Leviathan::null_cutoff(chess::Board& board, int depth, int alpha, int beta, int ply_from_root) {
     // Depth under 3 leaves no reduced search, a pass in check is illegal, and pawn endings can be zugzwang.
     if (depth < 3 || board.inCheck() || !board.hasNonPawnMaterial(board.sideToMove())) {
         return std::nullopt;
@@ -224,7 +278,7 @@ std::optional<int> Leviathan::null_cutoff(chess::Board& board, int depth, int al
     const int null_alpha = white ? beta - 1 : alpha;
     const int null_beta = white ? beta : alpha + 1;
     board.makeNullMove();
-    const int score = search(board, depth - 1 - reduction, null_alpha, null_beta, false, false);
+    const int score = search(board, depth - 1 - reduction, null_alpha, null_beta, ply_from_root + 1, false, false);
     board.unmakeNullMove();
     if (out_of_time_) {
         return std::nullopt;
@@ -235,7 +289,7 @@ std::optional<int> Leviathan::null_cutoff(chess::Board& board, int depth, int al
     return std::nullopt;
 }
 
-int Leviathan::quiescence(Board& board, int alpha, int beta) {
+int Leviathan::quiescence(Board& board, int alpha, int beta, int ply_from_root) {
     ++counters_.nodes;
     if (check_time_expired()) return 0;
     if (is_insufficient_material(board)) return 0;
@@ -249,6 +303,10 @@ int Leviathan::quiescence(Board& board, int alpha, int beta) {
         if (moves.empty()) return mate_or_stalemate(board);
     }
     if (is_path_draw(board)) return 0;
+
+    if (const std::optional<int> tb_score = probe_tablebase(board, ply_from_root)) {
+        return *tb_score;
+    }
 
     Ply ply = Ply::start(white_to_move, alpha, beta);
     if (!in_check) {
@@ -264,7 +322,7 @@ int Leviathan::quiescence(Board& board, int alpha, int beta) {
         const Move move = *picked;
         evaluator_.make_move(board, move);
         board.makeMove(move);
-        const int eval = with_mate_distance(quiescence(board, ply.alpha, ply.beta));
+        const int eval = with_mate_distance(quiescence(board, ply.alpha, ply.beta, ply_from_root + 1));
         board.unmakeMove(move);
         evaluator_.unmake_move(board, move);
         if (out_of_time_) {
@@ -326,4 +384,36 @@ void Leviathan::new_game() {
 
 std::string_view Leviathan::name() const {
     return "Leviathan";
+}
+
+void Leviathan::set_option(std::string_view name, std::string_view value) {
+    if (name == "OwnBook") {
+        own_book_ = parse_bool(value, own_book_);
+        load_book();
+        return;
+    }
+    if (name == "BookFile") {
+        book_file_ = std::string(value);
+        load_book();
+        return;
+    }
+    if (name == "SyzygyPath") {
+        syzygy_path_ = std::string(value);
+        load_tablebase();
+        return;
+    }
+    if (name == "SyzygyProbeLimit") {
+        try {
+            tablebase_.set_probe_limit(std::stoi(std::string(value)));
+        } catch (const std::exception&) {
+        }
+    }
+}
+
+void Leviathan::print_options() const {
+    std::cout << "option name OwnBook type check default " << (own_book_ ? "true" : "false") << '\n';
+    std::cout << "option name BookFile type string default " << book_file_ << '\n';
+    std::cout << "option name SyzygyPath type string default " << syzygy_path_ << '\n';
+    std::cout << "option name SyzygyProbeLimit type spin default " << tablebase_.probe_limit()
+              << " min 0 max 5\n";
 }

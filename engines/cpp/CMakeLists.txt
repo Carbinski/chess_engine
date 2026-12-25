@@ -13,11 +13,15 @@ add_executable(chess_engine
     src/logging.cpp
     src/transposition.cpp
     src/move_ordering.cpp
+    src/opening_book.cpp
+    src/tablebase.cpp
+    third_party/pyrrhic/tbprobe.cpp
 )
 
 target_include_directories(chess_engine PRIVATE
     src
     ${CMAKE_CURRENT_SOURCE_DIR}/chess-library/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/pyrrhic
 )
 
 target_compile_options(chess_engine PRIVATE

@@ -130,4 +130,12 @@ Improved time management to use soft and hard value with fixed 20ms overhead. Im
 
 ## leviathan-v2
 
-History is halved between moves and cleared on `ucinewgame`. The transposition table replaces a slot when the stored key is a different position, or when the new depth is at least the old depth.
+History is halved between moves and cleared on `ucinewgame`. The transposition table replaces a slot when the stored key is a different position, or when the new depth is at least the old depth. Against the same engine without history aging, 46/100 (−28 ± 45 over 100 games at 10+0.1; the interval covers 0). The point estimate is negative, so we may want to undo the history-aging change.
+
+## leviathan-v3
+
+Stops iterative deepening after a completed depth greater than 1 once the soft clock is reached, and still aborts at the hard limit. `go movetime` uses the requested time minus 20 ms. Against leviathan-v2, 52/100 (+14 ± 54 over 100 games at 10+0.1; the interval covers 0).
+
+## leviathan-v4
+
+Plays a Polyglot book move at the root from `books/Performance.bin`, and probes 3–5 piece Syzygy tables: DTZ at the root, WDL in search. Missing files fall through to search.
