@@ -178,7 +178,7 @@ class LiveGame:
                         self.thinking = False
                         return
                     session = self.sessions[side]
-                    fen = self.board.fen()
+                    board = self.board.copy()
                     white_ms, black_ms = self._display_pair()
                     increment = self.increment_ms
                     generation = self.generation
@@ -186,7 +186,7 @@ class LiveGame:
                     self.state_id += 1
                 try:
                     move, _extras = session.go(
-                        fen,
+                        board,
                         white_ms,
                         black_ms,
                         increment,

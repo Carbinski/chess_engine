@@ -1,10 +1,25 @@
 """Long-lived UCI process."""
 
+import os
 import queue
 import subprocess
 import threading
 import time
 from collections import deque
+
+import chess
+
+
+def uci_position(board):
+    """UCI position command: start position plus the moves that produced board."""
+    root = board.root()
+    if root.fen() == chess.STARTING_FEN and not root.chess960:
+        line = "position startpos"
+    else:
+        line = "position fen " + root.fen()
+    if board.move_stack:
+        line += " moves " + " ".join(move.uci() for move in board.move_stack)
+    return line
 
 
 class EngineError(Exception):
@@ -27,6 +42,8 @@ class UciSession:
         self._write_lock = threading.Lock()
         self._lines = queue.Queue()
         self._stderr = deque(maxlen=40)
+        env = os.environ.copy()
+        env["CHESS_LOG"] = "off"
         self.proc = subprocess.Popen(
             self.command,
             stdin=subprocess.PIPE,
@@ -35,6 +52,7 @@ class UciSession:
             text=True,
             bufsize=1,
             cwd=cwd,
+            env=env,
         )
         threading.Thread(target=self._pump_stdout, daemon=True).start()
         threading.Thread(target=self._pump_stderr, daemon=True).start()
@@ -96,8 +114,11 @@ class UciSession:
     def send(self, line):
         self._send(line)
 
-    def go(self, fen, wtime, btime, winc, binc, timeout):
-        self._send("position fen " + fen)
+    def go(self, position, wtime, btime, winc, binc, timeout):
+        if isinstance(position, str):
+            self._send("position fen " + position)
+        else:
+            self._send(uci_position(position))
         return self.go_line(
             f"go wtime {int(wtime)} btime {int(btime)} winc {int(winc)} binc {int(binc)}",
             timeout,
