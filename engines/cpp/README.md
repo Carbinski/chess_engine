@@ -125,3 +125,5 @@ tools/fastchess/fastchess \
 ```
 
 If two versions differ only by eval weights or search parameters, a data file next to the binary is enough. When search or the board changes, freeze a new binary.
+
+The 13 December 2026 round robin of the latest major versions is in `TOURNAMENT_2026-12-13.md`.
