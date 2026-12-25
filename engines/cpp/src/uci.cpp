@@ -95,8 +95,8 @@ void UciSession::go(const std::string& line) {
     const std::optional<int> time_remaining =
         movetime ? movetime : (board_.sideToMove() == Color::WHITE ? wtime : btime);
     const std::optional<int> time_increment =
-        movetime ? movetime : (board_.sideToMove() == Color::WHITE ? winc : binc);
-    const Move move = engine_.select_move(board_, time_remaining, time_increment);
+        movetime ? std::optional<int>(0) : (board_.sideToMove() == Color::WHITE ? winc : binc);
+    const Move move = engine_.select_move(board_, time_remaining, time_increment, movetime);
     if (move == Move::NO_MOVE) {
         send("bestmove 0000");
         return;
