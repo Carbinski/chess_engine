@@ -284,6 +284,9 @@ export default function ChessGame() {
                         <option value={180000}>3 minutes</option>
                         <option value={300000}>5 minutes</option>
                         <option value={600000}>10 minutes</option>
+                        <option value={900000}>15 minutes</option>
+                        <option value={1800000}>30 minutes</option>
+                        <option value={3600000}>60 minutes</option>
                     </select>
                 </label>
                 <label className="flex flex-col items-start text-sm text-white">
@@ -296,6 +299,10 @@ export default function ChessGame() {
                         <option value={0}>None</option>
                         <option value={1000}>1 second</option>
                         <option value={2000}>2 seconds</option>
+                        <option value={5000}>5 seconds</option>
+                        <option value={10000}>10 seconds</option>
+                        <option value={15000}>15 seconds</option>
+                        <option value={30000}>30 seconds</option>
                     </select>
                 </label>
                 <button
