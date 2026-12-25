@@ -67,6 +67,9 @@
     {"id": "cpp_kratos_v5", "name": "C++: kratos-v5", "language": "cpp", "command": ["{root}/engines/cpp/releases/kratos-v5"]},
     {"id": "cpp_kratos_v6", "name": "C++: kratos-v6", "language": "cpp", "command": ["{root}/engines/cpp/releases/kratos-v6"]},
     {"id": "cpp_kratos_v7", "name": "C++: kratos-v7", "language": "cpp", "command": ["{root}/engines/cpp/releases/kratos-v7"]},
-    {"id": "cpp_leviathan_v1", "name": "C++: leviathan-v1", "language": "cpp", "command": ["{root}/engines/cpp/releases/leviathan-v1"]}
+    {"id": "cpp_leviathan_v1", "name": "C++: leviathan-v1", "language": "cpp", "command": ["{root}/engines/cpp/releases/leviathan-v1"]},
+    {"id": "cpp_leviathan_v2", "name": "C++: leviathan-v2", "language": "cpp", "command": ["{root}/engines/cpp/releases/leviathan-v2"]},
+    {"id": "cpp_leviathan_v3", "name": "C++: leviathan-v3", "language": "cpp", "command": ["{root}/engines/cpp/releases/leviathan-v3"]},
+    {"id": "cpp_leviathan_v4", "name": "C++: leviathan-v4", "language": "cpp", "command": ["{root}/engines/cpp/releases/leviathan-v4"]}
   ]
 }
