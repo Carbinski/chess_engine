@@ -112,6 +112,40 @@ quit
 
 `bestmove` is the last line of a `go` response. Search, the board representation, and eval can change between tags. This exchange stays fixed.
 
+### Local books and tablebases
+
+`books/` and `tablebases/` are gitignored. The files below are the local copies used by Fastchess and by the working engine.
+
+`books/Performance.bin` is the Polyglot opening book. It was installed from the public Performance zip:
+
+```bash
+curl -L -o /tmp/Performance.zip \
+  https://github.com/ChrisWhittington/polyglot-books/releases/download/v1.0/Performance.zip
+unzip -o /tmp/Performance.zip -d books
+```
+
+`books/UHO_Lichess_4852_v1.epd` is the Fastchess start-position suite, not the engine book. Reinstall it from the Stockfish books repo:
+
+```bash
+curl -L -o /tmp/UHO_Lichess_4852_v1.epd.zip \
+  https://github.com/official-stockfish/books/raw/master/UHO_Lichess_4852_v1.epd.zip
+unzip -o /tmp/UHO_Lichess_4852_v1.epd.zip -d books
+```
+
+`tablebases/syzygy/` holds the 3–5 piece Syzygy WDL and DTZ files: 145 `.rtbw` and 145 `.rtbz`. They were installed from Lichess:
+
+```bash
+mkdir -p tablebases/syzygy
+for kind in 3-4-5-wdl 3-4-5-dtz; do
+  curl -fsSL "https://tablebase.lichess.ovh/tables/standard/${kind}/" \
+    | grep -oE 'K[A-Z]+vK[A-Z]*\.rtb[wz]' \
+    | while read -r file; do
+        curl -fsSL -o "tablebases/syzygy/${file}" \
+          "https://tablebase.lichess.ovh/tables/standard/${kind}/${file}"
+      done
+done
+```
+
 ### Playing versions
 
 Build fastchess with `make -j` in `tools/fastchess`, then point it at the frozen binaries:

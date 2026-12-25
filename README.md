@@ -26,7 +26,7 @@ python -m crossplay match python_midgame_v5 java_bot_v5 --time 10000 --inc 100
 
 `--time` and `--inc` are milliseconds. `roundrobin` alternates colors for each pair. `fastchess` prints a command for the runner in `tools/fastchess`. That directory is a git submodule. After `git submodule update --init tools/fastchess`, build it with `make -j` in `tools/fastchess`.
 
-The C++ binary is `engines/cpp/build/chess_engine`. Release means native codegen plus link-time optimization. The chess library headers come from the `engines/cpp/chess-library` submodule. The catalog uses that binary as-is, and it also lists the frozen named versions in `engines/cpp/releases/`. How to freeze a version is in `engines/cpp/README.md`.
+The C++ binary is `engines/cpp/build/chess_engine`. Release means native codegen plus link-time optimization. The chess library headers come from the `engines/cpp/chess-library` submodule. The catalog uses that binary as-is, and it also lists the frozen named versions in `engines/cpp/releases/`. How to freeze a version is in `engines/cpp/README.md`. Local opening books live in `books/`, and 3–5 piece Syzygy files live in `tablebases/syzygy/`. Those directories are gitignored. How they were installed is in `engines/cpp/README.md`.
 
 ```bash
 git submodule update --init engines/cpp/chess-library
