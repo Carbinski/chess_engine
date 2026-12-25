@@ -44,6 +44,8 @@ public:
         std::memset(history_, 0, sizeof(history_));
     }
 
+    void age();
+
     Picker pick(chess::Movelist& moves, chess::Move previous_best, const chess::Board& board) const;
     void record_cutoff(const chess::Board& board, const Picker& picker, int depth);
 

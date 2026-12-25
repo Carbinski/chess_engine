@@ -127,3 +127,7 @@ Undoes each move's evaluation change on unmake, instead of restoring a saved eva
 ## leviathan-v1
 
 Improved time management to use soft and hard value with fixed 20ms overhead. Improved elo by ~25 points over kratos-v7.
+
+## leviathan-v2
+
+History is halved between moves and cleared on `ucinewgame`. The transposition table replaces a slot when the stored key is a different position, or when the new depth is at least the old depth.

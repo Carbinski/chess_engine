@@ -12,6 +12,7 @@ public:
     virtual ~Engine() = default;
 
     virtual chess::Move select_move(const chess::Board& board, std::optional<int> time_remaining_ms, std::optional<int> time_increment_ms) = 0;
+    virtual void new_game() = 0;
     virtual std::string_view name() const = 0;
 };
 
@@ -20,8 +21,9 @@ public:
     SearchEngine();
 
     chess::Move select_move(const chess::Board& board, std::optional<int> time_remaining_ms, std::optional<int> time_increment_ms) override;
+    void new_game() override;
     std::string_view name() const override;
 
 private:
-    Kratos search_;
+    Leviathan search_;
 };

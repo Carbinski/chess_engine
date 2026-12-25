@@ -13,6 +13,16 @@ void sort(chess::Movelist& moves) {
 
 }
 
+void MoveOrdering::age() {
+    for (int side = 0; side < 2; ++side) {
+        for (int from = 0; from < 64; ++from) {
+            for (int to = 0; to < 64; ++to) {
+                history_[side][from][to] /= 2;
+            }
+        }
+    }
+}
+
 MoveOrdering::Picker MoveOrdering::pick(chess::Movelist& moves, chess::Move previous_best,
                                         const chess::Board& board) const {
     return Picker(moves, previous_best, board, *this);

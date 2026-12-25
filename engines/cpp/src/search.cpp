@@ -49,9 +49,9 @@ void log_completed_search(std::string_view engine_name,
 
 }
 
-Kratos::Kratos() {}
+Leviathan::Leviathan() {}
 
-chess::Move Kratos::select_move(const chess::Board& board, std::optional<int> time_remaining_ms, std::optional<int> time_increment_ms) {
+chess::Move Leviathan::select_move(const chess::Board& board, std::optional<int> time_remaining_ms, std::optional<int> time_increment_ms) {
     start_ = std::chrono::steady_clock::now();
     time_increment_ms = time_increment_ms.value_or(0) - time_overhead_;
     int soft_budget_ms = (time_remaining_ms.value_or(0) / 20) + ((time_increment_ms.value_or(0) * 3) / 4);
@@ -59,7 +59,7 @@ chess::Move Kratos::select_move(const chess::Board& board, std::optional<int> ti
     out_of_time_ = false;
     counters_ = {};
     counters_.nodes = 1;  // root; search() and quiescence() count every position below it
-    move_ordering_.clear();
+    move_ordering_.age();
 
     Board position = board;
     evaluator_.set(position);
@@ -131,7 +131,7 @@ chess::Move Kratos::select_move(const chess::Board& board, std::optional<int> ti
     return best_move;
 }
 
-int Kratos::search(chess::Board& board, int depth, int alpha, int beta, bool is_principal_variation,
+int Leviathan::search(chess::Board& board, int depth, int alpha, int beta, bool is_principal_variation,
                    bool allow_null) {
     if (depth <= 0) {
         return quiescence(board, alpha, beta);
@@ -194,7 +194,7 @@ int Kratos::search(chess::Board& board, int depth, int alpha, int beta, bool is_
     return ply.best_eval;
 }
 
-std::optional<int> Kratos::null_cutoff(chess::Board& board, int depth, int alpha, int beta) {
+std::optional<int> Leviathan::null_cutoff(chess::Board& board, int depth, int alpha, int beta) {
     // Depth under 3 leaves no reduced search, a pass in check is illegal, and pawn endings can be zugzwang.
     if (depth < 3 || board.inCheck() || !board.hasNonPawnMaterial(board.sideToMove())) {
         return std::nullopt;
@@ -220,7 +220,7 @@ std::optional<int> Kratos::null_cutoff(chess::Board& board, int depth, int alpha
     return std::nullopt;
 }
 
-int Kratos::quiescence(Board& board, int alpha, int beta) {
+int Leviathan::quiescence(Board& board, int alpha, int beta) {
     ++counters_.nodes;
     if (check_time_expired()) return 0;
     if (is_insufficient_material(board)) return 0;
@@ -265,7 +265,7 @@ int Kratos::quiescence(Board& board, int alpha, int beta) {
     return ply.best_eval;
 }
 
-bool Kratos::check_time_expired() {
+bool Leviathan::check_time_expired() {
     if (out_of_time_) return true;
     if (counters_.nodes % 2048 != 0) return false;
 
@@ -277,7 +277,7 @@ bool Kratos::check_time_expired() {
     return out_of_time_;
 }
 
-Kratos::TtHit Kratos::probe_tt(std::uint64_t hash, int depth, int& alpha, int& beta) {
+Leviathan::TtHit Leviathan::probe_tt(std::uint64_t hash, int depth, int& alpha, int& beta) {
     TtHit hit;
     ++counters_.tt_probes;
     if (const std::optional<Entry> entry = transposition_table_.get_position(hash)) {
@@ -301,10 +301,14 @@ Kratos::TtHit Kratos::probe_tt(std::uint64_t hash, int depth, int& alpha, int& b
     return hit;
 }
 
-void Kratos::store_tt(std::uint64_t hash, int depth, int score, int alpha, int beta, chess::Move best) {
+void Leviathan::store_tt(std::uint64_t hash, int depth, int score, int alpha, int beta, chess::Move best) {
     transposition_table_.store_position(Entry{hash, depth, score, bound_of(score, alpha, beta), best});
 }
 
-std::string_view Kratos::name() const {
-    return "Kratos";
+void Leviathan::new_game() {
+    move_ordering_.clear();
+}
+
+std::string_view Leviathan::name() const {
+    return "Leviathan";
 }

@@ -126,6 +126,7 @@ void UciSession::run() {
             send("readyok");
         } else if (command == "ucinewgame") {
             board_.setFen(constants::STARTPOS);
+            engine_.new_game();
             logging::begin_game();
         } else if (command == "position") {
             set_position(line);

@@ -8,6 +8,10 @@ Move SearchEngine::select_move(const Board& board, std::optional<int> time_remai
     return search_.select_move(board, time_remaining_ms, time_increment_ms);
 }
 
+void SearchEngine::new_game() {
+    search_.new_game();
+}
+
 std::string_view SearchEngine::name() const {
     return "Search";
 }
