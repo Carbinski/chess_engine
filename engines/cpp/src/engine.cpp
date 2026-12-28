@@ -13,7 +13,7 @@ void SearchEngine::new_game() {
 }
 
 std::string_view SearchEngine::name() const {
-    return "Search";
+    return search_.name();
 }
 
 void SearchEngine::set_option(std::string_view name, std::string_view value) {

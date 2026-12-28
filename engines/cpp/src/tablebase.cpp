@@ -7,23 +7,28 @@
 
 namespace {
 
-void fill_bitboards(const chess::Board& board,
-                    std::uint64_t& white,
-                    std::uint64_t& black,
-                    std::uint64_t& kings,
-                    std::uint64_t& queens,
-                    std::uint64_t& rooks,
-                    std::uint64_t& bishops,
-                    std::uint64_t& knights,
-                    std::uint64_t& pawns) {
-    white = board.us(chess::Color::WHITE).getBits();
-    black = board.us(chess::Color::BLACK).getBits();
-    kings = board.pieces(chess::PieceType::KING).getBits();
-    queens = board.pieces(chess::PieceType::QUEEN).getBits();
-    rooks = board.pieces(chess::PieceType::ROOK).getBits();
-    bishops = board.pieces(chess::PieceType::BISHOP).getBits();
-    knights = board.pieces(chess::PieceType::KNIGHT).getBits();
-    pawns = board.pieces(chess::PieceType::PAWN).getBits();
+struct TbPosition {
+    std::uint64_t white = 0;
+    std::uint64_t black = 0;
+    std::uint64_t kings = 0;
+    std::uint64_t queens = 0;
+    std::uint64_t rooks = 0;
+    std::uint64_t bishops = 0;
+    std::uint64_t knights = 0;
+    std::uint64_t pawns = 0;
+};
+
+TbPosition fill_bitboards(const chess::Board& board) {
+    TbPosition position;
+    position.white = board.us(chess::Color::WHITE).getBits();
+    position.black = board.us(chess::Color::BLACK).getBits();
+    position.kings = board.pieces(chess::PieceType::KING).getBits();
+    position.queens = board.pieces(chess::PieceType::QUEEN).getBits();
+    position.rooks = board.pieces(chess::PieceType::ROOK).getBits();
+    position.bishops = board.pieces(chess::PieceType::BISHOP).getBits();
+    position.knights = board.pieces(chess::PieceType::KNIGHT).getBits();
+    position.pawns = board.pieces(chess::PieceType::PAWN).getBits();
+    return position;
 }
 
 int stm_wdl_score(unsigned wdl, int ply) {
@@ -56,12 +61,14 @@ bool Tablebase::init(const std::string& path) {
         return false;
     }
     max_pieces_ = TB_LARGEST;
-    return max_pieces_ > 0;
+    initialized_ = max_pieces_ > 0;
+    return initialized_;
 }
 
 void Tablebase::free() {
-    if (max_pieces_ > 0 || TB_LARGEST > 0) {
+    if (initialized_) {
         tb_free();
+        initialized_ = false;
     }
     max_pieces_ = 0;
 }
@@ -101,10 +108,10 @@ std::optional<int> Tablebase::probe_wdl(const chess::Board& board, int ply) cons
         return std::nullopt;
     }
 
-    std::uint64_t white, black, kings, queens, rooks, bishops, knights, pawns;
-    fill_bitboards(board, white, black, kings, queens, rooks, bishops, knights, pawns);
+    const TbPosition position = fill_bitboards(board);
     const unsigned result = tb_probe_wdl(
-        white, black, kings, queens, rooks, bishops, knights, pawns,
+        position.white, position.black, position.kings, position.queens, position.rooks,
+        position.bishops, position.knights, position.pawns,
         ep_square(board), board.sideToMove() == chess::Color::WHITE);
     if (result == TB_RESULT_FAILED) {
         return std::nullopt;
@@ -114,7 +121,9 @@ std::optional<int> Tablebase::probe_wdl(const chess::Board& board, int ply) cons
     return board.sideToMove() == chess::Color::WHITE ? stm_score : -stm_score;
 }
 
-std::optional<chess::Move> Tablebase::move_from_pyrrhic(const chess::Board& board, std::uint16_t packed) const {
+std::optional<chess::Move> Tablebase::move_from_pyrrhic(
+    const chess::Board& board,
+    std::uint16_t packed) const {
     const chess::Square from(PYRRHIC_MOVE_FROM(packed));
     const chess::Square to(PYRRHIC_MOVE_TO(packed));
 
@@ -154,7 +163,9 @@ std::optional<chess::Move> Tablebase::move_from_pyrrhic(const chess::Board& boar
     return std::nullopt;
 }
 
-std::optional<chess::Move> Tablebase::move_from_tb_result(const chess::Board& board, unsigned result) const {
+std::optional<chess::Move> Tablebase::move_from_tb_result(
+    const chess::Board& board,
+    unsigned result) const {
     if (result == TB_RESULT_FAILED || result == TB_RESULT_CHECKMATE || result == TB_RESULT_STALEMATE) {
         return std::nullopt;
     }
@@ -174,8 +185,7 @@ std::optional<chess::Move> Tablebase::probe_root(const chess::Board& board) cons
         return std::nullopt;
     }
 
-    std::uint64_t white, black, kings, queens, rooks, bishops, knights, pawns;
-    fill_bitboards(board, white, black, kings, queens, rooks, bishops, knights, pawns);
+    const TbPosition position = fill_bitboards(board);
     const unsigned ep = ep_square(board);
     const bool turn = board.sideToMove() == chess::Color::WHITE;
     const unsigned rule50 = board.halfMoveClock();
@@ -183,7 +193,8 @@ std::optional<chess::Move> Tablebase::probe_root(const chess::Board& board) cons
     // tb_probe_root picks the winning move with the smallest DTZ, so the
     // engine makes progress instead of shuffling among equal-ranked wins.
     const unsigned dtz_result = tb_probe_root(
-        white, black, kings, queens, rooks, bishops, knights, pawns,
+        position.white, position.black, position.kings, position.queens, position.rooks,
+        position.bishops, position.knights, position.pawns,
         rule50, ep, turn, nullptr);
     if (const std::optional<chess::Move> move = move_from_tb_result(board, dtz_result)) {
         return move;
@@ -191,7 +202,8 @@ std::optional<chess::Move> Tablebase::probe_root(const chess::Board& board) cons
 
     TbRootMoves results{};
     const int probed = tb_probe_root_wdl(
-        white, black, kings, queens, rooks, bishops, knights, pawns,
+        position.white, position.black, position.kings, position.queens, position.rooks,
+        position.bishops, position.knights, position.pawns,
         rule50, ep, turn, true, &results);
     if (probed == 0 || results.size == 0) {
         return std::nullopt;

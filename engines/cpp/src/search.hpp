@@ -4,14 +4,15 @@
 #include "evaluate.hpp"
 #include "move_ordering.hpp"
 #include "opening_book.hpp"
+#include "search_util.hpp"
 #include "tablebase.hpp"
 #include "transposition.hpp"
 
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <chrono>
 
 struct SearchCounters {
     std::uint64_t nodes = 0;
@@ -34,7 +35,12 @@ public:
 class Minerva : public Search {
 public:
     Minerva();
-    chess::Move select_move(const chess::Board& board, std::optional<int> time_remaining_ms, std::optional<int> time_increment_ms, std::optional<int> movetime_ms = std::nullopt) override;
+
+    chess::Move select_move(
+        const chess::Board& board,
+        std::optional<int> time_remaining_ms,
+        std::optional<int> time_increment_ms,
+        std::optional<int> movetime_ms = std::nullopt) override;
     void new_game() override;
     std::string_view name() const override;
     void set_option(std::string_view name, std::string_view value);
@@ -46,21 +52,51 @@ private:
         std::optional<int> cutoff;
     };
 
-    int search(chess::Board& board, int depth, int alpha, int beta, int ply, bool is_principal_variation, bool allow_null);
-    std::optional<int> null_cutoff(chess::Board& board, int depth, int alpha, int beta, int ply);
+    int search(
+        chess::Board& board,
+        int depth,
+        int alpha,
+        int beta,
+        int ply,
+        bool is_principal_variation,
+        bool allow_null);
+    Ply search_root(
+        chess::Board& position,
+        chess::Movelist& moves,
+        chess::Move previous_best,
+        int depth,
+        int alpha,
+        int beta);
+    std::optional<int> null_cutoff(
+        chess::Board& board,
+        int depth,
+        int alpha,
+        int beta,
+        int ply);
     int quiescence(chess::Board& board, int alpha, int beta, int ply);
     bool check_time_expired();
     TtHit probe_tt(std::uint64_t hash, int depth, int& alpha, int& beta);
-    void store_tt(std::uint64_t hash, int depth, int score, int alpha, int beta, chess::Move best);
-    std::optional<int> probe_tablebase(const chess::Board& board, int ply);
+    void store_tt(
+        std::uint64_t hash,
+        int depth,
+        int score,
+        int alpha,
+        int beta,
+        chess::Move best);
+    chess::Move finish_root(
+        const chess::Board& board,
+        int depth_completed,
+        bool full_budget,
+        std::optional<int> committed_eval,
+        chess::Move move);
     void load_book();
     void load_tablebase();
 
     std::chrono::steady_clock::time_point start_{};
     int budget_ms_ = 0;
     int soft_budget_ms_ = 0;
-    int time_overhead_ = 20;
-    bool out_of_time_ = false;
+    int time_overhead_ = time_overhead_ms;
+    bool full_budget_ = false;
     SearchCounters counters_;
     Transposition transposition_table_;
     MoveOrdering move_ordering_;

@@ -7,8 +7,6 @@
 #include <string>
 #include <string_view>
 
-using namespace chess;
-
 // Speaks UCI with the tournament runner. Move choice is delegated to Engine.
 class UciSession {
 public:
@@ -23,7 +21,7 @@ private:
     void go(const std::string& line);
 
     Engine& engine_;
-    Board board_;
+    chess::Board board_;
 };
 
 void UciSession::send(std::string_view line) const {
@@ -66,8 +64,13 @@ void UciSession::set_position(const std::string& line) {
         return;
     }
 
+    const std::string previous_fen = board_.getFen();
+
     if (token == "startpos") {
-        board_.setFen(constants::STARTPOS);
+        if (!board_.setFen(chess::constants::STARTPOS)) {
+            board_.setFen(previous_fen);
+            return;
+        }
         in >> token;
     } else if (token == "fen") {
         std::string fen;
@@ -77,7 +80,10 @@ void UciSession::set_position(const std::string& line) {
             }
             fen += token;
         }
-        board_.setFen(fen);
+        if (!board_.setFen(fen)) {
+            board_.setFen(previous_fen);
+            return;
+        }
     }
 
     if (token != "moves") {
@@ -85,8 +91,8 @@ void UciSession::set_position(const std::string& line) {
     }
 
     while (in >> token) {
-        const Move move = uci::uciToMove(board_, token);
-        if (move == Move::NO_MOVE) {
+        const chess::Move move = chess::uci::uciToMove(board_, token);
+        if (move == chess::Move::NO_MOVE) {
             break;
         }
         board_.makeMove(move);
@@ -121,15 +127,15 @@ void UciSession::go(const std::string& line) {
     }
 
     const std::optional<int> time_remaining =
-        movetime ? movetime : (board_.sideToMove() == Color::WHITE ? wtime : btime);
+        movetime ? movetime : (board_.sideToMove() == chess::Color::WHITE ? wtime : btime);
     const std::optional<int> time_increment =
-        movetime ? std::optional<int>(0) : (board_.sideToMove() == Color::WHITE ? winc : binc);
-    const Move move = engine_.select_move(board_, time_remaining, time_increment, movetime);
-    if (move == Move::NO_MOVE) {
+        movetime ? std::optional<int>(0) : (board_.sideToMove() == chess::Color::WHITE ? winc : binc);
+    const chess::Move move = engine_.select_move(board_, time_remaining, time_increment, movetime);
+    if (move == chess::Move::NO_MOVE) {
         send("bestmove 0000");
         return;
     }
-    send("bestmove " + uci::moveToUci(move));
+    send("bestmove " + chess::uci::moveToUci(move));
 }
 
 void UciSession::run() {
@@ -154,7 +160,7 @@ void UciSession::run() {
         } else if (command == "isready") {
             send("readyok");
         } else if (command == "ucinewgame") {
-            board_.setFen(constants::STARTPOS);
+            board_.setFen(chess::constants::STARTPOS);
             engine_.new_game();
             logging::begin_game();
         } else if (command == "setoption") {

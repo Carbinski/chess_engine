@@ -13,7 +13,6 @@ public:
     bool init(const std::string& path);
     void free();
 
-    int max_pieces() const { return max_pieces_; }
     void set_probe_limit(int limit);
     int probe_limit() const { return probe_limit_; }
 
@@ -26,10 +25,15 @@ public:
 
 private:
     unsigned ep_square(const chess::Board& board) const;
-    std::optional<chess::Move> move_from_pyrrhic(const chess::Board& board, std::uint16_t packed) const;
-    std::optional<chess::Move> move_from_tb_result(const chess::Board& board, unsigned result) const;
+    std::optional<chess::Move> move_from_pyrrhic(
+        const chess::Board& board,
+        std::uint16_t packed) const;
+    std::optional<chess::Move> move_from_tb_result(
+        const chess::Board& board,
+        unsigned result) const;
 
     int max_pieces_ = 0;
     int probe_limit_ = 5;
+    bool initialized_ = false;
     std::string path_;
 };

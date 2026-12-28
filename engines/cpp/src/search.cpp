@@ -11,37 +11,39 @@
 #include <optional>
 #include <string>
 
-using namespace chess;
-
 namespace {
 
-void log_completed_search(std::string_view engine_name,
-                          const Board& board,
-                          int depth_completed,
-                          const SearchCounters& counters,
-                          int budget_ms,
-                          bool full_budget,
-                          std::optional<int> committed_eval,
-                          const Move& move,
-                          std::chrono::steady_clock::time_point search_start) {
-    logging::SearchStats stats;
-    stats.engine = std::string(engine_name);
-    stats.side = board.sideToMove() == Color::WHITE ? "w" : "b";
-    stats.depth = depth_completed;
+void apply_counters(logging::SearchStats& stats, const SearchCounters& counters) {
     stats.nodes = counters.nodes;
     stats.tt_probes = counters.tt_probes;
     stats.tt_hits = counters.tt_hits;
     stats.tt_cutoffs = counters.tt_cutoffs;
     stats.null_cutoffs = counters.null_cutoffs;
     stats.first_cutoffs = counters.first_cutoffs;
+}
+
+void log_completed_search(std::string_view engine_name,
+                          const chess::Board& board,
+                          int depth_completed,
+                          const SearchCounters& counters,
+                          int budget_ms,
+                          bool full_budget,
+                          std::optional<int> committed_eval,
+                          const chess::Move& move,
+                          std::chrono::steady_clock::time_point search_start) {
+    logging::SearchStats stats;
+    stats.engine = std::string(engine_name);
+    stats.side = board.sideToMove() == chess::Color::WHITE ? "w" : "b";
+    stats.depth = depth_completed;
+    apply_counters(stats, counters);
     stats.budget_ms = budget_ms;
     stats.full_budget = full_budget;
     stats.score = committed_eval;
     stats.elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                         std::chrono::steady_clock::now() - search_start)
                         .count();
-    if (move != Move::NO_MOVE) {
-        stats.move = uci::moveToUci(move);
+    if (move != chess::Move::NO_MOVE) {
+        stats.move = chess::uci::moveToUci(move);
     }
     if (logging::should_include_fen()) {
         stats.fen = board.getFen();
@@ -80,100 +82,52 @@ void Minerva::load_tablebase() {
     tablebase_.init(syzygy_path_);
 }
 
-chess::Move Minerva::select_move(const chess::Board& board, std::optional<int> time_remaining_ms, std::optional<int> time_increment_ms, std::optional<int> movetime_ms) {
+chess::Move Minerva::select_move(
+    const chess::Board& board,
+    std::optional<int> time_remaining_ms,
+    std::optional<int> time_increment_ms,
+    std::optional<int> movetime_ms) {
     start_ = std::chrono::steady_clock::now();
-    if (movetime_ms) {
-        const int usable = std::max(0, *movetime_ms - time_overhead_);
-        soft_budget_ms_ = usable;
-        budget_ms_ = usable;
-    } else {
-        time_increment_ms = time_increment_ms.value_or(0) - time_overhead_;
-        soft_budget_ms_ = (time_remaining_ms.value_or(0) / 20) + ((time_increment_ms.value_or(0) * 3) / 4);
-        budget_ms_ = std::min(time_remaining_ms.value_or(0) / 2, soft_budget_ms_ * 3) + time_overhead_;
-        if (budget_ms_ < soft_budget_ms_) {
-            soft_budget_ms_ = budget_ms_;
-        }
-    }
-    out_of_time_ = false;
+    const TimeBudget budget = time_budget(
+        time_remaining_ms, time_increment_ms, movetime_ms, time_overhead_);
+    soft_budget_ms_ = budget.soft_ms;
+    budget_ms_ = budget.hard_ms;
+    full_budget_ = false;
     counters_ = {};
     counters_.nodes = 1;  // root; search() and quiescence() count every position below it
     move_ordering_.age();
 
-    Board position = board;
+    chess::Board position = board;
     evaluator_.set(position);
 
-    Movelist moves;
-    movegen::legalmoves(moves, position);
+    chess::Movelist moves;
+    chess::movegen::legalmoves(moves, position);
     if (moves.empty()) {
-        log_completed_search(name(), board, 0, counters_, budget_ms_, out_of_time_, std::nullopt,
-                             Move::NO_MOVE, start_);
-        return Move::NO_MOVE;
+        return finish_root(board, 0, full_budget_, std::nullopt, chess::Move::NO_MOVE);
     }
 
     if (own_book_) {
-        if (const std::optional<Move> book_move = book_.probe(position)) {
-            log_completed_search(name(), board, 0, counters_, budget_ms_, false, std::nullopt,
-                                 *book_move, start_);
-            return *book_move;
+        if (const std::optional<chess::Move> book_move = book_.probe(position)) {
+            return finish_root(board, 0, false, std::nullopt, *book_move);
         }
     }
 
-    if (const std::optional<Move> tb_move = tablebase_.probe_root(position)) {
+    if (const std::optional<chess::Move> tb_move = tablebase_.probe_root(position)) {
         const std::optional<int> tb_score = tablebase_.probe_wdl(position, 0);
-        log_completed_search(name(), board, 0, counters_, budget_ms_, false, tb_score,
-                             *tb_move, start_);
-        return *tb_move;
+        return finish_root(board, 0, false, tb_score, *tb_move);
     }
 
     if (moves.size() == 1) {
-        log_completed_search(name(), board, 0, counters_, budget_ms_, false, std::nullopt,
-                             moves[0], start_);
-        return moves[0];
+        return finish_root(board, 0, false, std::nullopt, moves[0]);
     }
 
-    Move best_move = moves[0];
+    chess::Move best_move = moves[0];
     std::optional<int> committed_eval;
     int depth_completed = 0;
     std::int64_t previous_elapsed_ms = 0;
-    const bool white_to_move = position.sideToMove() == Color::WHITE;
     for (int depth = 1; ; ++depth) {
-        MoveOrdering::Picker picker = move_ordering_.pick(moves, best_move, position);
-        Ply ply = Ply::start(white_to_move, -checkmate_score, checkmate_score, best_move);
-
-        for (int move_index = 0;; ++move_index) {
-            const std::optional<Move> picked = picker.next();
-            if (!picked) {
-                break;
-            }
-            const Move move = *picked;
-            if (check_time_expired()) {
-                break;
-            }
-
-            evaluator_.make_move(position, move);
-            position.makeMove(move);
-            const int eval = with_mate_distance(
-                search(position, depth - 1, ply.alpha, ply.beta, 1, move_index == 0, true));
-            position.unmakeMove(move);
-            evaluator_.unmake_move(position, move);
-            if (out_of_time_) {
-                break;
-            }
-            ply.apply_eval(eval, move);
-            const Ply::Result result = ply.result();
-            if (result == Ply::Result::Cutoff) {
-                if (move_index == 0) {
-                    ++counters_.first_cutoffs;
-                }
-                move_ordering_.record_cutoff(position, picker, depth);
-                break;
-            }
-            if (result == Ply::Result::Mate) {
-                break;
-            }
-        }
-
-        if (out_of_time_) {
+        Ply ply = search_root(position, moves, best_move, depth, -checkmate_score, checkmate_score);
+        if (full_budget_) {
             break;
         }
         best_move = ply.best_move;
@@ -189,36 +143,83 @@ chess::Move Minerva::select_move(const chess::Board& board, std::optional<int> t
         const auto iteration_ms = elapsed - previous_elapsed_ms;
         previous_elapsed_ms = elapsed;
         if (elapsed >= budget_ms_) {
-            out_of_time_ = true;
+            full_budget_ = true;
             break;
         }
-        if (depth > 1) {
-            if (soft_budget_ms_ < budget_ms_) {
-                if (elapsed * 2 >= soft_budget_ms_) {
-                    break;
-                }
-            } else if (movetime_ms) {
-                if (elapsed + iteration_ms > budget_ms_) {
-                    break;
-                }
-            } else if (elapsed >= soft_budget_ms_) {
-                break;
-            }
+        if (!should_start_next_depth(
+                depth, elapsed, iteration_ms, soft_budget_ms_, budget_ms_, movetime_ms.has_value())) {
+            break;
         }
     }
 
-    const bool full_budget = out_of_time_;
-    log_completed_search(name(), board, depth_completed, counters_, budget_ms_, full_budget, committed_eval,
-                         best_move, start_);
-    return best_move;
+    return finish_root(board, depth_completed, full_budget_, committed_eval, best_move);
 }
 
-std::optional<int> Minerva::probe_tablebase(const chess::Board& board, int ply) {
-    return tablebase_.probe_wdl(board, ply);
+chess::Move Minerva::finish_root(
+    const chess::Board& board,
+    int depth_completed,
+    bool full_budget,
+    std::optional<int> committed_eval,
+    chess::Move move) {
+    log_completed_search(name(), board, depth_completed, counters_, budget_ms_, full_budget,
+                         committed_eval, move, start_);
+    return move;
 }
 
-int Minerva::search(chess::Board& board, int depth, int alpha, int beta, int ply_from_root,
-                   bool is_principal_variation, bool allow_null) {
+Ply Minerva::search_root(
+    chess::Board& position,
+    chess::Movelist& moves,
+    chess::Move previous_best,
+    int depth,
+    int alpha,
+    int beta) {
+    const bool white_to_move = position.sideToMove() == chess::Color::WHITE;
+    MoveOrdering::Picker picker = move_ordering_.pick(moves, previous_best, position);
+    Ply ply = Ply::start(white_to_move, alpha, beta, previous_best);
+
+    for (int move_index = 0;; ++move_index) {
+        const std::optional<chess::Move> picked = picker.next();
+        if (!picked) {
+            break;
+        }
+        const chess::Move move = *picked;
+        if (check_time_expired()) {
+            break;
+        }
+
+        int eval = 0;
+        {
+            PlayedMove played(evaluator_, position, move);
+            eval = with_mate_distance(
+                search(position, depth - 1, ply.alpha, ply.beta, 1, move_index == 0, true));
+        }
+        if (full_budget_) {
+            break;
+        }
+        ply.apply_eval(eval, move);
+        const Ply::Result result = ply.result();
+        if (result == Ply::Result::Cutoff) {
+            if (move_index == 0) {
+                ++counters_.first_cutoffs;
+            }
+            move_ordering_.record_cutoff(position, picker, depth);
+            break;
+        }
+        if (result == Ply::Result::Mate) {
+            break;
+        }
+    }
+    return ply;
+}
+
+int Minerva::search(
+    chess::Board& board,
+    int depth,
+    int alpha,
+    int beta,
+    int ply_from_root,
+    bool is_principal_variation,
+    bool allow_null) {
     if (depth <= 0) {
         return quiescence(board, alpha, beta, ply_from_root);
     }
@@ -229,15 +230,15 @@ int Minerva::search(chess::Board& board, int depth, int alpha, int beta, int ply
 
     const bool path_draw = is_path_draw(board);
     const bool tablebase_position = tablebase_.can_probe(board);
-    if ((path_draw || tablebase_position) && !movegen::anylegalmoves(board)) {
+    if ((path_draw || tablebase_position) && !chess::movegen::anylegalmoves(board)) {
         return mate_or_stalemate(board);
     }
     if (path_draw) return 0;
 
     const std::uint64_t hash = board.hash();
     if (tablebase_position) {
-        if (const std::optional<int> tb_score = probe_tablebase(board, ply_from_root)) {
-            store_tt(hash, depth, *tb_score, alpha, beta, Move::NO_MOVE);
+        if (const std::optional<int> tb_score = tablebase_.probe_wdl(board, ply_from_root)) {
+            store_tt(hash, depth, *tb_score, alpha, beta, chess::Move::NO_MOVE);
             return *tb_score;
         }
     }
@@ -245,8 +246,8 @@ int Minerva::search(chess::Board& board, int depth, int alpha, int beta, int ply
     const TtHit hit = probe_tt(hash, depth, alpha, beta);
     if (hit.cutoff) return *hit.cutoff;
 
-    Movelist moves;
-    movegen::legalmoves(moves, board);
+    chess::Movelist moves;
+    chess::movegen::legalmoves(moves, board);
     if (moves.empty()) return mate_or_stalemate(board);
 
     if (allow_null && !is_principal_variation) {
@@ -255,25 +256,25 @@ int Minerva::search(chess::Board& board, int depth, int alpha, int beta, int ply
             store_tt(hash, depth, *cutoff, alpha, beta, hit.hash_move);
             return *cutoff;
         }
-        if (out_of_time_) return 0;
+        if (full_budget_) return 0;
     }
 
-    Ply ply = Ply::start(board.sideToMove() == Color::WHITE, alpha, beta);
+    Ply ply = Ply::start(board.sideToMove() == chess::Color::WHITE, alpha, beta);
     MoveOrdering::Picker picker = move_ordering_.pick(moves, hit.hash_move, board);
     for (int move_index = 0;; ++move_index) {
-        const std::optional<Move> picked = picker.next();
+        const std::optional<chess::Move> picked = picker.next();
         if (!picked) {
             break;
         }
-        const Move move = *picked;
-        evaluator_.make_move(board, move);
-        board.makeMove(move);
-        const int eval = with_mate_distance(
-            search(board, depth - 1, ply.alpha, ply.beta, ply_from_root + 1,
-                   is_principal_variation && move_index == 0, true));
-        board.unmakeMove(move);
-        evaluator_.unmake_move(board, move);
-        if (out_of_time_) {
+        const chess::Move move = *picked;
+        int eval = 0;
+        {
+            PlayedMove played(evaluator_, board, move);
+            eval = with_mate_distance(
+                search(board, depth - 1, ply.alpha, ply.beta, ply_from_root + 1,
+                       is_principal_variation && move_index == 0, true));
+        }
+        if (full_budget_) {
             return 0;
         }
         ply.apply_eval(eval, move);
@@ -294,12 +295,17 @@ int Minerva::search(chess::Board& board, int depth, int alpha, int beta, int ply
     return ply.best_eval;
 }
 
-std::optional<int> Minerva::null_cutoff(chess::Board& board, int depth, int alpha, int beta, int ply_from_root) {
+std::optional<int> Minerva::null_cutoff(
+    chess::Board& board,
+    int depth,
+    int alpha,
+    int beta,
+    int ply_from_root) {
     // Depth under 3 leaves no reduced search, a pass in check is illegal, and pawn endings can be zugzwang.
     if (depth < 3 || board.inCheck() || !board.hasNonPawnMaterial(board.sideToMove())) {
         return std::nullopt;
     }
-    const bool white = board.sideToMove() == Color::WHITE;
+    const bool white = board.sideToMove() == chess::Color::WHITE;
     const int bound = white ? beta : alpha;
     if (is_mate_score(bound)) {
         return std::nullopt;
@@ -311,7 +317,7 @@ std::optional<int> Minerva::null_cutoff(chess::Board& board, int depth, int alph
     board.makeNullMove();
     const int score = search(board, depth - 1 - reduction, null_alpha, null_beta, ply_from_root + 1, false, false);
     board.unmakeNullMove();
-    if (out_of_time_) {
+    if (full_budget_) {
         return std::nullopt;
     }
     if (white ? score >= beta : score <= alpha) {
@@ -320,46 +326,46 @@ std::optional<int> Minerva::null_cutoff(chess::Board& board, int depth, int alph
     return std::nullopt;
 }
 
-int Minerva::quiescence(Board& board, int alpha, int beta, int ply_from_root) {
+int Minerva::quiescence(chess::Board& board, int alpha, int beta, int ply_from_root) {
     ++counters_.nodes;
     if (check_time_expired()) return 0;
     if (is_insufficient_material(board)) return 0;
 
-    const bool white_to_move = board.sideToMove() == Color::WHITE;
+    const bool white_to_move = board.sideToMove() == chess::Color::WHITE;
     const bool in_check = board.inCheck();
     const bool path_draw = is_path_draw(board);
     const bool tablebase_position = tablebase_.can_probe(board);
-    if (in_check && (path_draw || tablebase_position) && !movegen::anylegalmoves(board)) {
+    if (in_check && (path_draw || tablebase_position) && !chess::movegen::anylegalmoves(board)) {
         return mate_or_stalemate(board);
     }
     if (path_draw) return 0;
 
-    if (const std::optional<int> tb_score = probe_tablebase(board, ply_from_root)) {
+    if (const std::optional<int> tb_score = tablebase_.probe_wdl(board, ply_from_root)) {
         return *tb_score;
     }
 
-    Movelist moves;
+    chess::Movelist moves;
     Ply ply = Ply::start(white_to_move, alpha, beta);
     if (in_check) {
-        movegen::legalmoves(moves, board);
+        chess::movegen::legalmoves(moves, board);
         if (moves.empty()) return mate_or_stalemate(board);
     } else {
-        ply.apply_eval(evaluator_.evaluate(board), Move::NO_MOVE);
+        ply.apply_eval(evaluator_.evaluate(board), chess::Move::NO_MOVE);
         if (ply.result() == Ply::Result::Cutoff) {
             return ply.best_eval;
         }
-        movegen::legalmoves<movegen::MoveGenType::CAPTURE>(moves, board);
+        chess::movegen::legalmoves<chess::movegen::MoveGenType::CAPTURE>(moves, board);
     }
 
-    MoveOrdering::Picker picker = move_ordering_.pick(moves, Move::NO_MOVE, board);
-    while (const std::optional<Move> picked = picker.next()) {
-        const Move move = *picked;
-        evaluator_.make_move(board, move);
-        board.makeMove(move);
-        const int eval = with_mate_distance(quiescence(board, ply.alpha, ply.beta, ply_from_root + 1));
-        board.unmakeMove(move);
-        evaluator_.unmake_move(board, move);
-        if (out_of_time_) {
+    MoveOrdering::Picker picker = move_ordering_.pick(moves, chess::Move::NO_MOVE, board);
+    while (const std::optional<chess::Move> picked = picker.next()) {
+        const chess::Move move = *picked;
+        int eval = 0;
+        {
+            PlayedMove played(evaluator_, board, move);
+            eval = with_mate_distance(quiescence(board, ply.alpha, ply.beta, ply_from_root + 1));
+        }
+        if (full_budget_) {
             return 0;
         }
 
@@ -373,15 +379,15 @@ int Minerva::quiescence(Board& board, int alpha, int beta, int ply_from_root) {
 }
 
 bool Minerva::check_time_expired() {
-    if (out_of_time_) return true;
+    if (full_budget_) return true;
     if (counters_.nodes % 2048 != 0) return false;
 
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - start_).count();
     if (elapsed >= budget_ms_) {
-        out_of_time_ = true;
+        full_budget_ = true;
     }
-    return out_of_time_;
+    return full_budget_;
 }
 
 Minerva::TtHit Minerva::probe_tt(std::uint64_t hash, int depth, int& alpha, int& beta) {
@@ -408,7 +414,13 @@ Minerva::TtHit Minerva::probe_tt(std::uint64_t hash, int depth, int& alpha, int&
     return hit;
 }
 
-void Minerva::store_tt(std::uint64_t hash, int depth, int score, int alpha, int beta, chess::Move best) {
+void Minerva::store_tt(
+    std::uint64_t hash,
+    int depth,
+    int score,
+    int alpha,
+    int beta,
+    chess::Move best) {
     transposition_table_.store_position(Entry{hash, depth, score, bound_of(score, alpha, beta), best});
 }
 
