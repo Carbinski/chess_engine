@@ -204,19 +204,27 @@ int Leviathan::search(chess::Board& board, int depth, int alpha, int beta, int p
     if (check_time_expired()) return 0;
     if (is_insufficient_material(board)) return 0;
 
-    Movelist moves;
-    movegen::legalmoves(moves, board);
-    if (moves.empty()) return mate_or_stalemate(board);
-    if (is_path_draw(board)) return 0;
+    const bool path_draw = is_path_draw(board);
+    const bool tablebase_position = tablebase_.can_probe(board);
+    if ((path_draw || tablebase_position) && !movegen::anylegalmoves(board)) {
+        return mate_or_stalemate(board);
+    }
+    if (path_draw) return 0;
 
     const std::uint64_t hash = board.hash();
-    if (const std::optional<int> tb_score = probe_tablebase(board, ply_from_root)) {
-        store_tt(hash, depth, *tb_score, alpha, beta, Move::NO_MOVE);
-        return *tb_score;
+    if (tablebase_position) {
+        if (const std::optional<int> tb_score = probe_tablebase(board, ply_from_root)) {
+            store_tt(hash, depth, *tb_score, alpha, beta, Move::NO_MOVE);
+            return *tb_score;
+        }
     }
 
     const TtHit hit = probe_tt(hash, depth, alpha, beta);
     if (hit.cutoff) return *hit.cutoff;
+
+    Movelist moves;
+    movegen::legalmoves(moves, board);
+    if (moves.empty()) return mate_or_stalemate(board);
 
     if (allow_null && !is_principal_variation) {
         if (const std::optional<int> cutoff = null_cutoff(board, depth, alpha, beta, ply_from_root)) {
@@ -296,20 +304,23 @@ int Leviathan::quiescence(Board& board, int alpha, int beta, int ply_from_root) 
 
     const bool white_to_move = board.sideToMove() == Color::WHITE;
     const bool in_check = board.inCheck();
-
-    Movelist moves;
-    if (in_check) {
-        movegen::legalmoves(moves, board);
-        if (moves.empty()) return mate_or_stalemate(board);
+    const bool path_draw = is_path_draw(board);
+    const bool tablebase_position = tablebase_.can_probe(board);
+    if (in_check && (path_draw || tablebase_position) && !movegen::anylegalmoves(board)) {
+        return mate_or_stalemate(board);
     }
-    if (is_path_draw(board)) return 0;
+    if (path_draw) return 0;
 
     if (const std::optional<int> tb_score = probe_tablebase(board, ply_from_root)) {
         return *tb_score;
     }
 
+    Movelist moves;
     Ply ply = Ply::start(white_to_move, alpha, beta);
-    if (!in_check) {
+    if (in_check) {
+        movegen::legalmoves(moves, board);
+        if (moves.empty()) return mate_or_stalemate(board);
+    } else {
         ply.apply_eval(evaluator_.evaluate(board), Move::NO_MOVE);
         if (ply.result() == Ply::Result::Cutoff) {
             return ply.best_eval;
