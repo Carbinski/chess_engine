@@ -5,6 +5,14 @@
 
 namespace {
 
+constexpr chess::PieceType promotion_piece[5] = {
+    chess::PieceType::NONE,
+    chess::PieceType::KNIGHT,
+    chess::PieceType::BISHOP,
+    chess::PieceType::ROOK,
+    chess::PieceType::QUEEN,
+};
+
 std::uint16_t read_be16(const unsigned char* bytes) {
     return static_cast<std::uint16_t>((bytes[0] << 8) | bytes[1]);
 }
@@ -50,6 +58,8 @@ bool OpeningBook::load(const std::string& path) {
         entry.weight = read_be16(bytes.data() + offset + 10);
         entries_.push_back(entry);
     }
+    std::stable_sort(entries_.begin(), entries_.end(),
+                     [](const Entry& a, const Entry& b) { return a.key < b.key; });
     return !entries_.empty();
 }
 
@@ -101,17 +111,10 @@ std::optional<chess::Move> OpeningBook::decode_move(const chess::Board& board, s
         if (move.typeOf() != chess::Move::PROMOTION) {
             continue;
         }
-        chess::PieceType expected = chess::PieceType::KNIGHT;
-        if (promo == 2) {
-            expected = chess::PieceType::BISHOP;
-        } else if (promo == 3) {
-            expected = chess::PieceType::ROOK;
-        } else if (promo == 4) {
-            expected = chess::PieceType::QUEEN;
-        } else if (promo != 1) {
+        if (promo < 1 || promo > 4) {
             continue;
         }
-        if (move.promotionType() == expected) {
+        if (move.promotionType() == promotion_piece[promo]) {
             return move;
         }
     }

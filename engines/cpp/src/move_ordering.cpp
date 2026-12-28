@@ -14,12 +14,10 @@ void sort(chess::Movelist& moves) {
 }
 
 void MoveOrdering::age() {
-    for (int side = 0; side < 2; ++side) {
-        for (int from = 0; from < 64; ++from) {
-            for (int to = 0; to < 64; ++to) {
-                history_[side][from][to] /= 2;
-            }
-        }
+    int* const history = &history_[0][0][0];
+    constexpr int size = 2 * 64 * 64;
+    for (int i = 0; i < size; ++i) {
+        history[i] /= 2;
     }
 }
 

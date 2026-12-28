@@ -13,7 +13,6 @@ class OpeningBook {
 public:
     bool load(const std::string& path);
     void clear();
-    bool loaded() const { return !entries_.empty(); }
 
     std::optional<chess::Move> probe(const chess::Board& board);
 
@@ -26,7 +25,9 @@ private:
         std::uint16_t weight = 0;
     };
 
-    std::optional<chess::Move> decode_move(const chess::Board& board, std::uint16_t packed) const;
+    std::optional<chess::Move> decode_move(
+        const chess::Board& board,
+        std::uint16_t packed) const;
 
     std::vector<Entry> entries_;
     std::mt19937 rng_{std::random_device{}()};

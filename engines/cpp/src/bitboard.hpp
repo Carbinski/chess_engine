@@ -26,10 +26,6 @@ inline constexpr chess::Square square_at(int file, int rank) {
     return chess::Square(chess::File(file), chess::Rank(rank));
 }
 
-inline constexpr bool occupied_at(chess::Bitboard bb, int file, int rank) {
-    return on_board(file, rank) && occupied(bb, square_at(file, rank));
-}
-
 // Files immediately to the left and right (excludes `file` itself).
 inline constexpr chess::Bitboard adjacent_files(chess::File file) {
     chess::Bitboard mask;
@@ -100,10 +96,6 @@ inline constexpr chess::Square promotion_square(chess::Color us, chess::Square s
 
 inline constexpr int relative_rank(chess::Color us, chess::Square sq) {
     return chess::Rank::rank(sq.rank(), us);
-}
-
-inline constexpr int relative_square(int sq, chess::Color color) {
-    return color == chess::Color::WHITE ? sq : sq ^ 56;
 }
 
 }
