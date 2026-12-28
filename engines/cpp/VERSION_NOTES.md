@@ -143,3 +143,9 @@ Plays a Polyglot book move at the root from `books/Performance.bin`, and probes 
 ## minerva-v1
 
 Probes the transposition table before generating legal moves, so a cutoff does not pay for movegen. Draw, mate, and tablebase checks still run first. Quiescence waits to generate evasions until those checks finish, and still skips capture generation after a stand-pat cutoff. At fixed depth the tree is unchanged. On four 2-second positions, mean node rate was about 2.5% higher than leviathan-v4: 11.27 million nodes per second against 10.99 million.
+
+A root position with one legal move is played at once. Iterative deepening stops on a mate score. After depth 1, the next depth starts only when the time check allows it: twice the elapsed time still under the soft clock when a hard limit exists, the last iteration plus elapsed time within a movetime budget, otherwise elapsed time still under the soft clock. Against leviathan-v4, 55.5/100 (+38 ± 48 over 100 games at 10+0.1; the interval covers 0).
+
+## minerva-v2
+
+From depth 4, search uses a 25-point aspiration window around the previous score and widens it on a fail. A mate score from the previous depth keeps a full window. Against minerva-v1, 55.5/100 (+38 ± 49 over 100 games at 10+0.1; the interval covers 0).
