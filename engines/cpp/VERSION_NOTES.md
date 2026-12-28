@@ -139,3 +139,7 @@ Stops iterative deepening after a completed depth greater than 1 once the soft c
 ## leviathan-v4
 
 Plays a Polyglot book move at the root from `books/Performance.bin`, and probes 3–5 piece Syzygy tables: DTZ at the root, WDL in search. Missing files fall through to search.
+
+## minerva-v1
+
+Probes the transposition table before generating legal moves, so a cutoff does not pay for movegen. Draw, mate, and tablebase checks still run first. Quiescence waits to generate evasions until those checks finish, and still skips capture generation after a stand-pat cutoff. At fixed depth the tree is unchanged. On four 2-second positions, mean node rate was about 2.5% higher than leviathan-v4: 11.27 million nodes per second against 10.99 million.

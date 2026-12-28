@@ -31,9 +31,9 @@ public:
     virtual std::string_view name() const = 0;
 };
 
-class Leviathan : public Search {
+class Minerva : public Search {
 public:
-    Leviathan();
+    Minerva();
     chess::Move select_move(const chess::Board& board, std::optional<int> time_remaining_ms, std::optional<int> time_increment_ms, std::optional<int> movetime_ms = std::nullopt) override;
     void new_game() override;
     std::string_view name() const override;

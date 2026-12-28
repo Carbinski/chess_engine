@@ -64,23 +64,23 @@ bool parse_bool(std::string_view value, bool fallback) {
 
 }  // namespace
 
-Leviathan::Leviathan() {
+Minerva::Minerva() {
     load_book();
     load_tablebase();
 }
 
-void Leviathan::load_book() {
+void Minerva::load_book() {
     book_.clear();
     if (own_book_) {
         book_.load(book_file_);
     }
 }
 
-void Leviathan::load_tablebase() {
+void Minerva::load_tablebase() {
     tablebase_.init(syzygy_path_);
 }
 
-chess::Move Leviathan::select_move(const chess::Board& board, std::optional<int> time_remaining_ms, std::optional<int> time_increment_ms, std::optional<int> movetime_ms) {
+chess::Move Minerva::select_move(const chess::Board& board, std::optional<int> time_remaining_ms, std::optional<int> time_increment_ms, std::optional<int> movetime_ms) {
     start_ = std::chrono::steady_clock::now();
     if (movetime_ms) {
         const int usable = std::max(0, *movetime_ms - time_overhead_);
@@ -190,11 +190,11 @@ chess::Move Leviathan::select_move(const chess::Board& board, std::optional<int>
     return best_move;
 }
 
-std::optional<int> Leviathan::probe_tablebase(const chess::Board& board, int ply) {
+std::optional<int> Minerva::probe_tablebase(const chess::Board& board, int ply) {
     return tablebase_.probe_wdl(board, ply);
 }
 
-int Leviathan::search(chess::Board& board, int depth, int alpha, int beta, int ply_from_root,
+int Minerva::search(chess::Board& board, int depth, int alpha, int beta, int ply_from_root,
                    bool is_principal_variation, bool allow_null) {
     if (depth <= 0) {
         return quiescence(board, alpha, beta, ply_from_root);
@@ -271,7 +271,7 @@ int Leviathan::search(chess::Board& board, int depth, int alpha, int beta, int p
     return ply.best_eval;
 }
 
-std::optional<int> Leviathan::null_cutoff(chess::Board& board, int depth, int alpha, int beta, int ply_from_root) {
+std::optional<int> Minerva::null_cutoff(chess::Board& board, int depth, int alpha, int beta, int ply_from_root) {
     // Depth under 3 leaves no reduced search, a pass in check is illegal, and pawn endings can be zugzwang.
     if (depth < 3 || board.inCheck() || !board.hasNonPawnMaterial(board.sideToMove())) {
         return std::nullopt;
@@ -297,7 +297,7 @@ std::optional<int> Leviathan::null_cutoff(chess::Board& board, int depth, int al
     return std::nullopt;
 }
 
-int Leviathan::quiescence(Board& board, int alpha, int beta, int ply_from_root) {
+int Minerva::quiescence(Board& board, int alpha, int beta, int ply_from_root) {
     ++counters_.nodes;
     if (check_time_expired()) return 0;
     if (is_insufficient_material(board)) return 0;
@@ -349,7 +349,7 @@ int Leviathan::quiescence(Board& board, int alpha, int beta, int ply_from_root) 
     return ply.best_eval;
 }
 
-bool Leviathan::check_time_expired() {
+bool Minerva::check_time_expired() {
     if (out_of_time_) return true;
     if (counters_.nodes % 2048 != 0) return false;
 
@@ -361,7 +361,7 @@ bool Leviathan::check_time_expired() {
     return out_of_time_;
 }
 
-Leviathan::TtHit Leviathan::probe_tt(std::uint64_t hash, int depth, int& alpha, int& beta) {
+Minerva::TtHit Minerva::probe_tt(std::uint64_t hash, int depth, int& alpha, int& beta) {
     TtHit hit;
     ++counters_.tt_probes;
     if (const std::optional<Entry> entry = transposition_table_.get_position(hash)) {
@@ -385,19 +385,19 @@ Leviathan::TtHit Leviathan::probe_tt(std::uint64_t hash, int depth, int& alpha, 
     return hit;
 }
 
-void Leviathan::store_tt(std::uint64_t hash, int depth, int score, int alpha, int beta, chess::Move best) {
+void Minerva::store_tt(std::uint64_t hash, int depth, int score, int alpha, int beta, chess::Move best) {
     transposition_table_.store_position(Entry{hash, depth, score, bound_of(score, alpha, beta), best});
 }
 
-void Leviathan::new_game() {
+void Minerva::new_game() {
     move_ordering_.clear();
 }
 
-std::string_view Leviathan::name() const {
-    return "Leviathan";
+std::string_view Minerva::name() const {
+    return "Minerva";
 }
 
-void Leviathan::set_option(std::string_view name, std::string_view value) {
+void Minerva::set_option(std::string_view name, std::string_view value) {
     if (name == "OwnBook") {
         own_book_ = parse_bool(value, own_book_);
         load_book();
@@ -421,7 +421,7 @@ void Leviathan::set_option(std::string_view name, std::string_view value) {
     }
 }
 
-void Leviathan::print_options() const {
+void Minerva::print_options() const {
     std::cout << "option name OwnBook type check default " << (own_book_ ? "true" : "false") << '\n';
     std::cout << "option name BookFile type string default " << book_file_ << '\n';
     std::cout << "option name SyzygyPath type string default " << syzygy_path_ << '\n';

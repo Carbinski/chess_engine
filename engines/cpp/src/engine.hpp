@@ -30,5 +30,5 @@ public:
     void print_options() const override;
 
 private:
-    Leviathan search_;
+    Minerva search_;
 };
