@@ -97,6 +97,7 @@ private:
     int soft_budget_ms_ = 0;
     int time_overhead_ = time_overhead_ms;
     bool full_budget_ = false;
+    int aspiration_margin_ = 25;
     SearchCounters counters_;
     Transposition transposition_table_;
     MoveOrdering move_ordering_;

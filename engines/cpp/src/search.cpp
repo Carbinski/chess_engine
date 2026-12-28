@@ -126,7 +126,46 @@ chess::Move Minerva::select_move(
     int depth_completed = 0;
     std::int64_t previous_elapsed_ms = 0;
     for (int depth = 1; ; ++depth) {
-        Ply ply = search_root(position, moves, best_move, depth, -checkmate_score, checkmate_score);
+        int delta = aspiration_margin_;
+        int alpha = -checkmate_score;
+        int beta = checkmate_score;
+        const bool aspire = depth > 3 && committed_eval.has_value() && !is_mate_score(*committed_eval);
+        if (aspire) {
+            alpha = std::max(*committed_eval - delta, -checkmate_score);
+            beta = std::min(*committed_eval + delta, checkmate_score);
+        }
+
+        Ply ply;
+        int fails = 0;
+        while (true) {
+            ply = search_root(position, moves, best_move, depth, alpha, beta);
+            if (full_budget_) {
+                break;
+            }
+
+            const bool fail_low = ply.best_eval <= alpha;
+            const bool fail_high = ply.best_eval >= beta;
+            if (!fail_low && !fail_high) {
+                break;
+            }
+
+            // Score fell outside the aspiration window, so search retries with a wider window.
+            ++fails;
+            const bool full_window = alpha <= -checkmate_score && beta >= checkmate_score;
+            if (!aspire || fails >= 2 || full_window) {
+                if (full_window) {
+                    break;
+                }
+                alpha = -checkmate_score;
+                beta = checkmate_score;
+                continue;
+            }
+
+            delta *= 2;
+            alpha = std::max(*committed_eval - delta, -checkmate_score);
+            beta = std::min(*committed_eval + delta, checkmate_score);
+        }
+
         if (full_budget_) {
             break;
         }
