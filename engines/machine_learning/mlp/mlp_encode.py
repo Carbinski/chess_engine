@@ -12,7 +12,7 @@ from engines.machine_learning.util.convert_fen import encode_batch
 
 ds = load_dataset(
     "mateuszgrzyb/lichess-stockfish-normalized",
-    split="train[:100000]",
+    split="train[:1000000]",
 )
 
 ds = ds.filter(lambda row: row["mate"] is None and row["cp"] is not None)
@@ -41,5 +41,5 @@ torch.save(
         "X_train": X_train,
         "y_train": y_train,
     },
-    Path(__file__).resolve().parent / "train_100k.pt",
+    Path(__file__).resolve().parent / "train_1m.pt",
 )

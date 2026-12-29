@@ -51,3 +51,7 @@ java_vs_java.html
 # Local agent instructions
 /AGENTS.md
 /CLAUDE.md
+
+# ML training data and models
+*.pt
+*.pth

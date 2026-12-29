@@ -30,7 +30,7 @@ class BasicMLP(nn.Module):
         return self.network(x)
 
 
-data = torch.load(HERE / "train_100k.pt")
+data = torch.load(HERE / "train_1m.pt")
 X_train, y_train = data["X_train"], data["y_train"]
 X_test, y_test = data["X_test"], data["y_test"]
 

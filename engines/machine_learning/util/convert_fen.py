@@ -17,10 +17,21 @@ PIECE_TO_PLANE = {
     chess.Piece(chess.KING, chess.BLACK): 11,
 }
 
-PIECE_TO_PLANE_STRING = {
-    "P": 0, "N": 1, "B": 2, "R": 3, "Q": 4, "K": 5,
-    "p": 6, "n": 7, "b": 8, "r": 9, "q": 10, "k": 11,
-}
+
+def side_to_move(board: chess.Board) -> chess.Board:
+    return board if board.turn == chess.WHITE else board.mirror()
+
+
+def encode_board(board: chess.Board) -> np.ndarray:
+    board = side_to_move(board)
+    x = np.zeros(768, dtype=np.float32)
+    for square, piece in board.piece_map().items():
+        x[PIECE_TO_PLANE[piece] * 64 + square] = 1.0
+    return x
+
+
+def stm_cp(board: chess.Board, cp: int) -> int:
+    return cp if board.turn == chess.WHITE else -cp
 
 
 def encode_batch(batch):
@@ -29,31 +40,14 @@ def encode_batch(batch):
     y = np.zeros((n, 1), dtype=np.float32)
 
     for i, fen in enumerate(batch["fen"]):
-        rank = 7
-        file = 0
-        for ch in fen.split(" ", 1)[0]:
-            if ch == "/":
-                rank -= 1
-                file = 0
-            elif ch.isdigit():
-                file += int(ch)
-            else:
-                square = rank * 8 + file
-                plane = PIECE_TO_PLANE_STRING[ch]
-                X[i, plane * 64 + square] = 1.0
-                file += 1
-        y[i, 0] = clip_cp(batch["cp"][i])
+        board = chess.Board(fen)
+        X[i] = encode_board(board)
+        y[i, 0] = clip_cp(stm_cp(board, batch["cp"][i]))
     return {"x": X, "y": y}
 
 
 def fen_to_tensor(fen: str) -> torch.Tensor:
-    # This dataset stores 4-field FENs, so add dummy clocks.
-    board = chess.Board(fen + " 0 1")
-    x = torch.zeros(768, dtype=torch.float32)
-    for square, piece in board.piece_map().items():
-        plane = PIECE_TO_PLANE[piece]
-        x[plane * 64 + square] = 1.0
-    return x
+    return torch.from_numpy(encode_board(chess.Board(fen)))
 
 
 def clip_cp(cp: int) -> float:
