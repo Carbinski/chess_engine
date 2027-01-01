@@ -9,8 +9,8 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from engines.machine_learning.util.eval import mean_loss
-from engines.machine_learning.util.graph_results import plot_results
+from engines.machine_learning.util.eval import mean_loss, predict
+from engines.machine_learning.util.graph_results import plot_residuals, plot_results
 
 HERE = Path(__file__).resolve().parent
 
@@ -38,14 +38,14 @@ X_test, y_test = data["X_test"], data["y_test"]
 dataset = TensorDataset(X_train, y_train)
 loader = DataLoader(dataset, batch_size=4096, shuffle=True)
 
-model = BasicMLP(input_size=768, hidden_size=128, hidden_size_2=64, output_size=1)
+model = BasicMLP(input_size=768, hidden_size=256, hidden_size_2=128, output_size=1)
 criterion = nn.MSELoss()
 optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
 
 train_losses = []
 test_losses = []
 
-for epoch in range(100):
+for epoch in range(50):
     total_loss = 0.0
     for xb, yb in loader:
         optimizer.zero_grad()
@@ -68,3 +68,14 @@ plot_results(
     ylabel="MSE",
 )
 print(f"Saved {HERE / 'loss.png'}")
+
+pred = predict(model, X_test).view(-1).clamp(-0.999, 0.999)
+target = y_test.view(-1).clamp(-0.999, 0.999)
+residuals_cp = (400 * torch.atanh(pred) - 400 * torch.atanh(target)).cpu().numpy()
+plot_residuals(
+    residuals_cp,
+    HERE / "residuals.png",
+    title="Test residuals",
+    xlabel="Predicted cp - Stockfish cp",
+)
+print(f"Saved {HERE / 'residuals.png'}")

@@ -14,3 +14,13 @@ def mean_loss(model, X, y, criterion, batch_size=1024):
             count += len(xb)
     model.train()
     return total / count
+
+
+def predict(model, X, batch_size=1024):
+    model.eval()
+    outputs = []
+    with torch.no_grad():
+        for start in range(0, len(X), batch_size):
+            outputs.append(model(X[start:start + batch_size]))
+    model.train()
+    return torch.cat(outputs)

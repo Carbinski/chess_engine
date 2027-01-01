@@ -28,3 +28,27 @@ def plot_results(
     fig.savefig(path)
     plt.close(fig)
     return path
+
+
+def plot_residuals(
+    residuals,
+    path: str | Path,
+    title: str = "Residuals",
+    xlabel: str = "Residual",
+    ylabel: str = "Count",
+    bins: int = 80,
+) -> Path:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    fig, ax = plt.subplots()
+    ax.hist(residuals, bins=bins, color="steelblue", edgecolor="none")
+    ax.axvline(0.0, color="black", linewidth=1)
+    ax.set_title(title)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    ax.grid(True, alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+    return path
