@@ -55,3 +55,5 @@ java_vs_java.html
 # ML training data and models
 *.pt
 *.pth
+/engines/machine_learning/mlp/data/
+/engines/machine_learning/mlp/data.tmp/

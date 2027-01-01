@@ -24,6 +24,7 @@ class BasicMLP(nn.Module):
             nn.Linear(hidden_size, hidden_size_2),
             nn.ReLU(),
             nn.Linear(hidden_size_2, output_size),
+            nn.Tanh(),
         )
 
     def forward(self, x):
@@ -35,9 +36,9 @@ X_train, y_train = data["X_train"], data["y_train"]
 X_test, y_test = data["X_test"], data["y_test"]
 
 dataset = TensorDataset(X_train, y_train)
-loader = DataLoader(dataset, batch_size=256, shuffle=True)
+loader = DataLoader(dataset, batch_size=4096, shuffle=True)
 
-model = BasicMLP(input_size=768, hidden_size=512, hidden_size_2=256, output_size=1)
+model = BasicMLP(input_size=768, hidden_size=128, hidden_size_2=64, output_size=1)
 criterion = nn.MSELoss()
 optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
 
