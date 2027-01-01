@@ -66,6 +66,9 @@ bool parse_bool(std::string_view value, bool fallback) {
     return fallback;
 }
 
+// Last ply that still has a killer row. A check at this ply is not extended.
+constexpr int max_check_extension_ply = 127;
+
 }  // namespace
 
 Nike::Nike() {
@@ -257,73 +260,65 @@ int Nike::search_child(
     int depth,
     int alpha,
     int beta,
-    int ply,
+    int ply_from_root,
     int move_index,
     bool parent_is_pv,
     bool parent_in_check,
     bool allow_reductions) {
     const bool white_to_move = board.sideToMove() == chess::Color::WHITE;
     int child_depth = depth - 1;
-    if (parent_in_check && ply < 127) {
+    if (parent_in_check && ply_from_root < max_check_extension_ply) {
         child_depth = depth;
     }
 
     int reduction = 0;
-    if (allow_reductions && depth >= 3 && !parent_in_check && MoveOrdering::is_quiet(board, move) &&
-        board.givesCheck(move) == chess::CheckType::NO_CHECK && !move_ordering_.is_killer(ply, move)) {
-        const int reduce_from = parent_is_pv ? 3 : 2;
-        if (move_index >= reduce_from) {
-            reduction = 1;
-            if (depth >= 6 && move_index >= 6) {
-                reduction = 2;
-            }
-            if (reduction > child_depth - 1) {
-                reduction = std::max(0, child_depth - 1);
-            }
+    const int reduce_from = parent_is_pv ? 3 : 2;
+    const bool late_quiet = allow_reductions && depth >= 3 && !parent_in_check &&
+        move_index >= reduce_from && MoveOrdering::is_quiet(board, move) &&
+        !move_ordering_.is_killer(ply_from_root, move) &&
+        board.givesCheck(move) == chess::CheckType::NO_CHECK;
+    if (late_quiet) {
+        reduction = 1;
+        if (depth >= 6 && move_index >= 6) {
+            reduction = 2;
         }
     }
 
     const bool first_move = move_index == 0;
+    const bool child_is_pv = parent_is_pv && first_move;
     int search_alpha = alpha;
     int search_beta = beta;
-    bool child_is_pv = parent_is_pv && first_move;
     if (!first_move) {
         if (white_to_move) {
             search_beta = alpha + 1;
         } else {
             search_alpha = beta - 1;
         }
-        child_is_pv = false;
     }
 
-    int score = 0;
-    {
-        PlayedMove played(evaluator_, board, move);
-        if (reduction > 0) {
-            ++counters_.lmr_searches;
-        }
-        score = with_mate_distance(search(board, child_depth - reduction, search_alpha, search_beta, ply + 1,
-                                          child_is_pv, true));
+    PlayedMove played(evaluator_, board, move);
+    if (reduction > 0) {
+        ++counters_.lmr_searches;
     }
+    int score = with_mate_distance(search(board, child_depth - reduction, search_alpha, search_beta,
+                                          ply_from_root + 1, child_is_pv, true));
     if (full_budget_) {
         return 0;
     }
 
-    const bool improves_bound = white_to_move ? score > alpha : score < beta;
-    if (reduction > 0 && improves_bound) {
+    const int bound = white_to_move ? alpha : beta;
+    if (reduction > 0 && eval_is_better(white_to_move, score, bound)) {
         ++counters_.lmr_researches;
-        PlayedMove played(evaluator_, board, move);
         score = with_mate_distance(
-            search(board, child_depth, search_alpha, search_beta, ply + 1, false, true));
+            search(board, child_depth, search_alpha, search_beta, ply_from_root + 1, false, true));
         if (full_budget_) {
             return 0;
         }
     }
 
-    if (!first_move && beta - alpha > 1 && score > alpha && score < beta) {
-        PlayedMove played(evaluator_, board, move);
+    if (!first_move && beta - alpha > 1 && bound_of(score, alpha, beta) == Bound::Exact) {
         score = with_mate_distance(
-            search(board, child_depth, alpha, beta, ply + 1, parent_is_pv, true));
+            search(board, child_depth, alpha, beta, ply_from_root + 1, parent_is_pv, true));
     }
     return score;
 }
