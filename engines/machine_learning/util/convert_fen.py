@@ -42,7 +42,8 @@ def encode_batch(batch):
     for i, fen in enumerate(batch["fen"]):
         board = chess.Board(fen)
         X[i] = encode_board(board)
-        y[i, 0] = clip_cp(stm_cp(board, batch["cp"][i]))
+        cp = clip_cp(stm_cp(board, batch["cp"][i]))
+        y[i, 0] = np.tanh(cp / 400.0)
     return {"x": X, "y": y}
 
 
