@@ -187,6 +187,8 @@ private:
     std::uint64_t total_tt_cutoffs_ = 0;
     std::uint64_t total_null_cutoffs_ = 0;
     std::uint64_t total_first_cutoffs_ = 0;
+    std::uint64_t total_lmr_searches_ = 0;
+    std::uint64_t total_lmr_researches_ = 0;
     long process_id_ = 0;
     std::string started_;
     std::filesystem::path summary_path_;
@@ -248,7 +250,8 @@ Logger::~Logger() {
 void Logger::open_trace() {
     constexpr std::string_view header =
         "engine\tgame\tmove_number\tside\tdepth\tnodes\tnps\telapsed_ms\tbudget_ms\tfull_budget\t"
-        "score\tmove\ttt_probes\ttt_hits\ttt_cutoffs\tnull_cutoffs\tfirst_cutoffs\tfen\n";
+        "score\tmove\ttt_probes\ttt_hits\ttt_cutoffs\tnull_cutoffs\tfirst_cutoffs\t"
+        "lmr_searches\tlmr_researches\tfen\n";
     trace_.open(trace_path_, std::ios::out | std::ios::binary | std::ios::trunc);
     if (!trace_) {
         std::cerr << "could not open " << trace_path_.string() << ": " << errno_message() << '\n';
@@ -339,6 +342,8 @@ void Logger::record(const SearchStats& stats) {
     total_tt_cutoffs_ += stats.tt_cutoffs;
     total_null_cutoffs_ += stats.null_cutoffs;
     total_first_cutoffs_ += stats.first_cutoffs;
+    total_lmr_searches_ += stats.lmr_searches;
+    total_lmr_researches_ += stats.lmr_researches;
 }
 
 void Logger::write_trace(const SearchStats& stats) {
@@ -361,7 +366,8 @@ void Logger::write_trace(const SearchStats& stats) {
         row << *stats.score;
     }
     row << '\t' << stats.move << '\t' << stats.tt_probes << '\t' << stats.tt_hits << '\t' << stats.tt_cutoffs << '\t'
-        << stats.null_cutoffs << '\t' << stats.first_cutoffs << '\t' << stats.fen << '\n';
+        << stats.null_cutoffs << '\t' << stats.first_cutoffs << '\t' << stats.lmr_searches << '\t'
+        << stats.lmr_researches << '\t' << stats.fen << '\n';
 
     trace_ << row.str();
     trace_.flush();
@@ -400,6 +406,8 @@ void Logger::write_summary() {
             << "tt_cutoffs: " << total_tt_cutoffs_ << '\n'
             << "null_cutoffs: " << total_null_cutoffs_ << '\n'
             << "first_cutoffs: " << total_first_cutoffs_ << '\n'
+            << "lmr_searches: " << total_lmr_searches_ << '\n'
+            << "lmr_researches: " << total_lmr_researches_ << '\n'
             << "tt_cutoff_pct: " << one_decimal(tt_cutoff_pct) << '\n';
 
     std::ofstream out(summary_path_, std::ios::out | std::ios::binary | std::ios::trunc);

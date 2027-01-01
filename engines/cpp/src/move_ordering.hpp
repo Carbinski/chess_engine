@@ -54,15 +54,7 @@ public:
 
     Picker pick(chess::Movelist& moves, chess::Move previous_best, const chess::Board& board, int ply) const;
     void record_cutoff(const chess::Board& board, const Picker& picker, int depth, int ply);
-
-private:
-    static constexpr int history_max = 12'000;
-    static constexpr int max_killer_ply = 128;
-
-    int history_[2][64][64]{};
-    chess::Move killers_[max_killer_ply][2]{};
-
-    static int loud_score(const chess::Board& board, chess::Move move);
+    bool is_killer(int ply, chess::Move move) const;
 
     static bool is_quiet(const chess::Board& board, chess::Move move) {
         if (move.typeOf() == chess::Move::CASTLING) {
@@ -73,6 +65,15 @@ private:
         }
         return board.at(move.to()).type() == chess::PieceType::NONE;
     }
+
+private:
+    static constexpr int history_max = 12'000;
+    static constexpr int max_killer_ply = 128;
+
+    int history_[2][64][64]{};
+    chess::Move killers_[max_killer_ply][2]{};
+
+    static int loud_score(const chess::Board& board, chess::Move move);
 
     static int side_index(chess::Color color) {
         return color == chess::Color::WHITE ? 0 : 1;

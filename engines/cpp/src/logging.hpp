@@ -31,6 +31,8 @@ struct SearchStats {
     std::uint64_t tt_cutoffs = 0;
     std::uint64_t null_cutoffs = 0;
     std::uint64_t first_cutoffs = 0;
+    std::uint64_t lmr_searches = 0;
+    std::uint64_t lmr_researches = 0;
     std::string fen;
 };
 

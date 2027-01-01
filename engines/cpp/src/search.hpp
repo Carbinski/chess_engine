@@ -21,6 +21,8 @@ struct SearchCounters {
     std::uint64_t tt_cutoffs = 0;
     std::uint64_t null_cutoffs = 0;
     std::uint64_t first_cutoffs = 0;
+    std::uint64_t lmr_searches = 0;
+    std::uint64_t lmr_researches = 0;
 };
 
 class Search {
@@ -67,6 +69,17 @@ private:
         int depth,
         int alpha,
         int beta);
+    int search_child(
+        chess::Board& board,
+        chess::Move move,
+        int depth,
+        int alpha,
+        int beta,
+        int ply,
+        int move_index,
+        bool parent_is_pv,
+        bool parent_in_check,
+        bool allow_reductions);
     std::optional<int> null_cutoff(
         chess::Board& board,
         int depth,

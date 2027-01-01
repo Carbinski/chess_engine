@@ -20,6 +20,8 @@ void apply_counters(logging::SearchStats& stats, const SearchCounters& counters)
     stats.tt_cutoffs = counters.tt_cutoffs;
     stats.null_cutoffs = counters.null_cutoffs;
     stats.first_cutoffs = counters.first_cutoffs;
+    stats.lmr_searches = counters.lmr_searches;
+    stats.lmr_researches = counters.lmr_researches;
 }
 
 void log_completed_search(std::string_view engine_name,
@@ -214,6 +216,7 @@ Ply Nike::search_root(
     int alpha,
     int beta) {
     const bool white_to_move = position.sideToMove() == chess::Color::WHITE;
+    const bool parent_in_check = position.inCheck();
     MoveOrdering::Picker picker = move_ordering_.pick(moves, previous_best, position, 0);
     Ply ply = Ply::start(white_to_move, alpha, beta, previous_best);
 
@@ -227,12 +230,8 @@ Ply Nike::search_root(
             break;
         }
 
-        int eval = 0;
-        {
-            PlayedMove played(evaluator_, position, move);
-            eval = with_mate_distance(
-                search(position, depth - 1, ply.alpha, ply.beta, 1, move_index == 0, true));
-        }
+        const int eval = search_child(position, move, depth, ply.alpha, ply.beta, 0, move_index, true,
+                                      parent_in_check, false);
         if (full_budget_) {
             break;
         }
@@ -250,6 +249,83 @@ Ply Nike::search_root(
         }
     }
     return ply;
+}
+
+int Nike::search_child(
+    chess::Board& board,
+    chess::Move move,
+    int depth,
+    int alpha,
+    int beta,
+    int ply,
+    int move_index,
+    bool parent_is_pv,
+    bool parent_in_check,
+    bool allow_reductions) {
+    const bool white_to_move = board.sideToMove() == chess::Color::WHITE;
+    int child_depth = depth - 1;
+    if (parent_in_check && ply < 127) {
+        child_depth = depth;
+    }
+
+    int reduction = 0;
+    if (allow_reductions && depth >= 3 && !parent_in_check && MoveOrdering::is_quiet(board, move) &&
+        board.givesCheck(move) == chess::CheckType::NO_CHECK && !move_ordering_.is_killer(ply, move)) {
+        const int reduce_from = parent_is_pv ? 3 : 2;
+        if (move_index >= reduce_from) {
+            reduction = 1;
+            if (depth >= 6 && move_index >= 6) {
+                reduction = 2;
+            }
+            if (reduction > child_depth - 1) {
+                reduction = std::max(0, child_depth - 1);
+            }
+        }
+    }
+
+    const bool first_move = move_index == 0;
+    int search_alpha = alpha;
+    int search_beta = beta;
+    bool child_is_pv = parent_is_pv && first_move;
+    if (!first_move) {
+        if (white_to_move) {
+            search_beta = alpha + 1;
+        } else {
+            search_alpha = beta - 1;
+        }
+        child_is_pv = false;
+    }
+
+    int score = 0;
+    {
+        PlayedMove played(evaluator_, board, move);
+        if (reduction > 0) {
+            ++counters_.lmr_searches;
+        }
+        score = with_mate_distance(search(board, child_depth - reduction, search_alpha, search_beta, ply + 1,
+                                          child_is_pv, true));
+    }
+    if (full_budget_) {
+        return 0;
+    }
+
+    const bool improves_bound = white_to_move ? score > alpha : score < beta;
+    if (reduction > 0 && improves_bound) {
+        ++counters_.lmr_researches;
+        PlayedMove played(evaluator_, board, move);
+        score = with_mate_distance(
+            search(board, child_depth, search_alpha, search_beta, ply + 1, false, true));
+        if (full_budget_) {
+            return 0;
+        }
+    }
+
+    if (!first_move && beta - alpha > 1 && score > alpha && score < beta) {
+        PlayedMove played(evaluator_, board, move);
+        score = with_mate_distance(
+            search(board, child_depth, alpha, beta, ply + 1, parent_is_pv, true));
+    }
+    return score;
 }
 
 int Nike::search(
@@ -299,6 +375,7 @@ int Nike::search(
         if (full_budget_) return 0;
     }
 
+    const bool parent_in_check = board.inCheck();
     Ply ply = Ply::start(board.sideToMove() == chess::Color::WHITE, alpha, beta);
     MoveOrdering::Picker picker = move_ordering_.pick(moves, hit.hash_move, board, ply_from_root);
     for (int move_index = 0;; ++move_index) {
@@ -307,13 +384,8 @@ int Nike::search(
             break;
         }
         const chess::Move move = *picked;
-        int eval = 0;
-        {
-            PlayedMove played(evaluator_, board, move);
-            eval = with_mate_distance(
-                search(board, depth - 1, ply.alpha, ply.beta, ply_from_root + 1,
-                       is_principal_variation && move_index == 0, true));
-        }
+        const int eval = search_child(board, move, depth, ply.alpha, ply.beta, ply_from_root, move_index,
+                                      is_principal_variation, parent_in_check, true);
         if (full_budget_) {
             return 0;
         }

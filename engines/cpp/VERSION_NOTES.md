@@ -157,3 +157,11 @@ New major version. Two quiet cutoff moves per ply are tried after captures and b
 At the same movetime against minerva-v2, with OwnBook off, scores matched at a shared completed depth on the start position, the Ruy Lopez profiler position, and Kiwipete. Node counts were mixed. Ruy Lopez fell from 11,094,608 to 9,211,956 at 2 seconds and from 67,319,808 to 67,125,248 at 8 seconds. Kiwipete stayed close at 2 seconds, 15,357,534 against 15,331,421, and rose at 8 seconds, 49,773,253 against 69,996,544. The start position rose at 8 seconds, 47,008,407 against 66,557,952, at the same depth 12 score.
 
 Against minerva-v2, 109/200 (+31 ± 32 over 200 games at 10+0.1; the interval covers 0).
+
+## nike-v2
+
+Late quiet moves are searched one or two plies shallower, then re-searched at full depth if the reduced score beats the current bound. Later moves use a one-point window, and a score strictly inside the window is re-searched with the full window. A parent in check extends the child by one ply. The root is not reduced.
+
+At the same movetime against nike-v1, with OwnBook off, completed depth rose on the start position from 11 to 13 at 2 seconds and from 12 to 15 at 8 seconds, on the Ruy Lopez profiler position from 10 to 12 and from 11 to 13, and on Kiwipete from 11 to 12 at 8 seconds. Kiwipete stayed at depth 10 at 2 seconds. `lmr_searches` and `lmr_researches` were both greater than 0, and researches stayed below searches.
+
+Against nike-v1, 134/200 (+123 ± 41 over 200 games at 10+0.1).

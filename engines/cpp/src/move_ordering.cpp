@@ -183,6 +183,13 @@ void MoveOrdering::store_killer(int ply, chess::Move cutoff) {
     killers_[ply][0] = cutoff;
 }
 
+bool MoveOrdering::is_killer(int ply, chess::Move move) const {
+    if (ply < 0 || ply >= max_killer_ply || move == chess::Move::NO_MOVE) {
+        return false;
+    }
+    return killers_[ply][0] == move || killers_[ply][1] == move;
+}
+
 void MoveOrdering::record_cutoff(const chess::Board& board, const Picker& picker, int depth, int ply) {
     const int cutoff_index = picker.tried_.size() - 1;
     const chess::Move cutoff = picker.tried_[cutoff_index];
