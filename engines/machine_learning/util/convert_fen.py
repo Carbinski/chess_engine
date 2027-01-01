@@ -44,7 +44,7 @@ def encode_batch(batch):
         X[i] = encode_board(board)
         cp = clip_cp(stm_cp(board, batch["cp"][i]))
         y[i, 0] = np.tanh(cp / 400.0)
-    return {"x": X, "y": y}
+    return {"x": np.packbits(X), "y": y}
 
 
 def fen_to_tensor(fen: str) -> torch.Tensor:
