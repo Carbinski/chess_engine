@@ -66,23 +66,23 @@ bool parse_bool(std::string_view value, bool fallback) {
 
 }  // namespace
 
-Minerva::Minerva() {
+Nike::Nike() {
     load_book();
     load_tablebase();
 }
 
-void Minerva::load_book() {
+void Nike::load_book() {
     book_.clear();
     if (own_book_) {
         book_.load(book_file_);
     }
 }
 
-void Minerva::load_tablebase() {
+void Nike::load_tablebase() {
     tablebase_.init(syzygy_path_);
 }
 
-chess::Move Minerva::select_move(
+chess::Move Nike::select_move(
     const chess::Board& board,
     std::optional<int> time_remaining_ms,
     std::optional<int> time_increment_ms,
@@ -96,6 +96,7 @@ chess::Move Minerva::select_move(
     counters_ = {};
     counters_.nodes = 1;  // root; search() and quiescence() count every position below it
     move_ordering_.age();
+    move_ordering_.clear_killers();
 
     chess::Board position = board;
     evaluator_.set(position);
@@ -194,7 +195,7 @@ chess::Move Minerva::select_move(
     return finish_root(board, depth_completed, full_budget_, committed_eval, best_move);
 }
 
-chess::Move Minerva::finish_root(
+chess::Move Nike::finish_root(
     const chess::Board& board,
     int depth_completed,
     bool full_budget,
@@ -205,7 +206,7 @@ chess::Move Minerva::finish_root(
     return move;
 }
 
-Ply Minerva::search_root(
+Ply Nike::search_root(
     chess::Board& position,
     chess::Movelist& moves,
     chess::Move previous_best,
@@ -213,7 +214,7 @@ Ply Minerva::search_root(
     int alpha,
     int beta) {
     const bool white_to_move = position.sideToMove() == chess::Color::WHITE;
-    MoveOrdering::Picker picker = move_ordering_.pick(moves, previous_best, position);
+    MoveOrdering::Picker picker = move_ordering_.pick(moves, previous_best, position, 0);
     Ply ply = Ply::start(white_to_move, alpha, beta, previous_best);
 
     for (int move_index = 0;; ++move_index) {
@@ -241,7 +242,7 @@ Ply Minerva::search_root(
             if (move_index == 0) {
                 ++counters_.first_cutoffs;
             }
-            move_ordering_.record_cutoff(position, picker, depth);
+            move_ordering_.record_cutoff(position, picker, depth, 0);
             break;
         }
         if (result == Ply::Result::Mate) {
@@ -251,7 +252,7 @@ Ply Minerva::search_root(
     return ply;
 }
 
-int Minerva::search(
+int Nike::search(
     chess::Board& board,
     int depth,
     int alpha,
@@ -299,7 +300,7 @@ int Minerva::search(
     }
 
     Ply ply = Ply::start(board.sideToMove() == chess::Color::WHITE, alpha, beta);
-    MoveOrdering::Picker picker = move_ordering_.pick(moves, hit.hash_move, board);
+    MoveOrdering::Picker picker = move_ordering_.pick(moves, hit.hash_move, board, ply_from_root);
     for (int move_index = 0;; ++move_index) {
         const std::optional<chess::Move> picked = picker.next();
         if (!picked) {
@@ -322,7 +323,7 @@ int Minerva::search(
             if (move_index == 0) {
                 ++counters_.first_cutoffs;
             }
-            move_ordering_.record_cutoff(board, picker, depth);
+            move_ordering_.record_cutoff(board, picker, depth, ply_from_root);
             break;
         }
         if (result == Ply::Result::Mate) {
@@ -334,7 +335,7 @@ int Minerva::search(
     return ply.best_eval;
 }
 
-std::optional<int> Minerva::null_cutoff(
+std::optional<int> Nike::null_cutoff(
     chess::Board& board,
     int depth,
     int alpha,
@@ -365,7 +366,7 @@ std::optional<int> Minerva::null_cutoff(
     return std::nullopt;
 }
 
-int Minerva::quiescence(chess::Board& board, int alpha, int beta, int ply_from_root) {
+int Nike::quiescence(chess::Board& board, int alpha, int beta, int ply_from_root) {
     ++counters_.nodes;
     if (check_time_expired()) return 0;
     if (is_insufficient_material(board)) return 0;
@@ -396,7 +397,7 @@ int Minerva::quiescence(chess::Board& board, int alpha, int beta, int ply_from_r
         chess::movegen::legalmoves<chess::movegen::MoveGenType::CAPTURE>(moves, board);
     }
 
-    MoveOrdering::Picker picker = move_ordering_.pick(moves, chess::Move::NO_MOVE, board);
+    MoveOrdering::Picker picker = move_ordering_.pick(moves, chess::Move::NO_MOVE, board, ply_from_root);
     while (const std::optional<chess::Move> picked = picker.next()) {
         const chess::Move move = *picked;
         int eval = 0;
@@ -417,7 +418,7 @@ int Minerva::quiescence(chess::Board& board, int alpha, int beta, int ply_from_r
     return ply.best_eval;
 }
 
-bool Minerva::check_time_expired() {
+bool Nike::check_time_expired() {
     if (full_budget_) return true;
     if (counters_.nodes % 2048 != 0) return false;
 
@@ -429,7 +430,7 @@ bool Minerva::check_time_expired() {
     return full_budget_;
 }
 
-Minerva::TtHit Minerva::probe_tt(std::uint64_t hash, int depth, int& alpha, int& beta) {
+Nike::TtHit Nike::probe_tt(std::uint64_t hash, int depth, int& alpha, int& beta) {
     TtHit hit;
     ++counters_.tt_probes;
     if (const std::optional<Entry> entry = transposition_table_.get_position(hash)) {
@@ -453,7 +454,7 @@ Minerva::TtHit Minerva::probe_tt(std::uint64_t hash, int depth, int& alpha, int&
     return hit;
 }
 
-void Minerva::store_tt(
+void Nike::store_tt(
     std::uint64_t hash,
     int depth,
     int score,
@@ -463,15 +464,15 @@ void Minerva::store_tt(
     transposition_table_.store_position(Entry{hash, depth, score, bound_of(score, alpha, beta), best});
 }
 
-void Minerva::new_game() {
+void Nike::new_game() {
     move_ordering_.clear();
 }
 
-std::string_view Minerva::name() const {
-    return "Minerva";
+std::string_view Nike::name() const {
+    return "Nike";
 }
 
-void Minerva::set_option(std::string_view name, std::string_view value) {
+void Nike::set_option(std::string_view name, std::string_view value) {
     if (name == "OwnBook") {
         own_book_ = parse_bool(value, own_book_);
         load_book();
@@ -495,7 +496,7 @@ void Minerva::set_option(std::string_view name, std::string_view value) {
     }
 }
 
-void Minerva::print_options() const {
+void Nike::print_options() const {
     std::cout << "option name OwnBook type check default " << (own_book_ ? "true" : "false") << '\n';
     std::cout << "option name BookFile type string default " << book_file_ << '\n';
     std::cout << "option name SyzygyPath type string default " << syzygy_path_ << '\n';

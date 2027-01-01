@@ -30,5 +30,5 @@ public:
     void print_options() const override;
 
 private:
-    Minerva search_;
+    Nike search_;
 };

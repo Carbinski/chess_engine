@@ -32,9 +32,9 @@ public:
     virtual std::string_view name() const = 0;
 };
 
-class Minerva : public Search {
+class Nike : public Search {
 public:
-    Minerva();
+    Nike();
 
     chess::Move select_move(
         const chess::Board& board,

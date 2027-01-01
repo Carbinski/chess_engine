@@ -17,14 +17,16 @@ public:
         friend class MoveOrdering;
 
         Picker(chess::Movelist& moves, chess::Move previous_best, const chess::Board& board,
-               const MoveOrdering& ordering);
+               const MoveOrdering& ordering, int ply);
 
         void score_loud();
         void score_quiet();
+        bool usable_killer(chess::Move killer) const;
 
         chess::Movelist& moves_;
         const chess::Board& board_;
         const MoveOrdering& ordering_;
+        int ply_ = 0;
 
         chess::Move previous_best_ = chess::Move::NO_MOVE;
         bool yield_previous_best_ = false;
@@ -32,6 +34,8 @@ public:
         bool is_loud_sorted_ = false;
         chess::Movelist loud_;
         int loud_index_ = 0;
+
+        int killer_index_ = 0;
 
         bool is_quiet_sorted_ = false;
         chess::Movelist quiet_;
@@ -42,17 +46,21 @@ public:
 
     void clear() {
         std::memset(history_, 0, sizeof(history_));
+        clear_killers();
     }
 
+    void clear_killers();
     void age();
 
-    Picker pick(chess::Movelist& moves, chess::Move previous_best, const chess::Board& board) const;
-    void record_cutoff(const chess::Board& board, const Picker& picker, int depth);
+    Picker pick(chess::Movelist& moves, chess::Move previous_best, const chess::Board& board, int ply) const;
+    void record_cutoff(const chess::Board& board, const Picker& picker, int depth, int ply);
 
 private:
     static constexpr int history_max = 12'000;
+    static constexpr int max_killer_ply = 128;
 
     int history_[2][64][64]{};
+    chess::Move killers_[max_killer_ply][2]{};
 
     static int loud_score(const chess::Board& board, chess::Move move);
 
@@ -71,4 +79,5 @@ private:
     }
 
     void update(chess::Color side, chess::Move move, int bonus);
+    void store_killer(int ply, chess::Move cutoff);
 };

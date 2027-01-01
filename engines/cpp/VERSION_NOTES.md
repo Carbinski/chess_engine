@@ -149,3 +149,11 @@ A root position with one legal move is played at once. Iterative deepening stops
 ## minerva-v2
 
 From depth 4, search uses a 25-point aspiration window around the previous score and widens it on a fail. A mate score from the previous depth keeps a full window. Against minerva-v1, 55.5/100 (+38 ± 49 over 100 games at 10+0.1; the interval covers 0).
+
+## nike-v1
+
+New major version. Two quiet cutoff moves per ply are tried after captures and before the remaining history-ordered quiets.
+
+At the same movetime against minerva-v2, with OwnBook off, scores matched at a shared completed depth on the start position, the Ruy Lopez profiler position, and Kiwipete. Node counts were mixed. Ruy Lopez fell from 11,094,608 to 9,211,956 at 2 seconds and from 67,319,808 to 67,125,248 at 8 seconds. Kiwipete stayed close at 2 seconds, 15,357,534 against 15,331,421, and rose at 8 seconds, 49,773,253 against 69,996,544. The start position rose at 8 seconds, 47,008,407 against 66,557,952, at the same depth 12 score.
+
+Against minerva-v2, 109/200 (+31 ± 32 over 200 games at 10+0.1; the interval covers 0).

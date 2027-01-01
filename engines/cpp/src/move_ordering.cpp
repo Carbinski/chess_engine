@@ -21,13 +21,21 @@ void MoveOrdering::age() {
     }
 }
 
-MoveOrdering::Picker MoveOrdering::pick(chess::Movelist& moves, chess::Move previous_best,
-                                        const chess::Board& board) const {
-    return Picker(moves, previous_best, board, *this);
+void MoveOrdering::clear_killers() {
+    for (int ply = 0; ply < max_killer_ply; ++ply) {
+        killers_[ply][0] = chess::Move::NO_MOVE;
+        killers_[ply][1] = chess::Move::NO_MOVE;
+    }
 }
 
-MoveOrdering::Picker::Picker(chess::Movelist& moves, chess::Move previous_best, const chess::Board& board, const MoveOrdering& ordering)
-    : moves_(moves), board_(board), ordering_(ordering) {
+MoveOrdering::Picker MoveOrdering::pick(chess::Movelist& moves, chess::Move previous_best,
+                                        const chess::Board& board, int ply) const {
+    return Picker(moves, previous_best, board, *this, ply);
+}
+
+MoveOrdering::Picker::Picker(chess::Movelist& moves, chess::Move previous_best, const chess::Board& board,
+                             const MoveOrdering& ordering, int ply)
+    : moves_(moves), board_(board), ordering_(ordering), ply_(ply) {
     if (previous_best == chess::Move::NO_MOVE) {
         return;
     }
@@ -55,15 +63,42 @@ void MoveOrdering::Picker::score_loud() {
     }
 }
 
+bool MoveOrdering::Picker::usable_killer(chess::Move killer) const {
+    if (killer == chess::Move::NO_MOVE) {
+        return false;
+    }
+    if (previous_best_ != chess::Move::NO_MOVE && killer == previous_best_) {
+        return false;
+    }
+    if (!is_quiet(board_, killer)) {
+        return false;
+    }
+    for (int i = 0; i < moves_.size(); ++i) {
+        if (moves_[i] == killer) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void MoveOrdering::Picker::score_quiet() {
     const int side = side_index(board_.sideToMove());
     const bool has_best = previous_best_ != chess::Move::NO_MOVE;
+    chess::Move killer0 = chess::Move::NO_MOVE;
+    chess::Move killer1 = chess::Move::NO_MOVE;
+    if (ply_ >= 0 && ply_ < max_killer_ply) {
+        killer0 = ordering_.killers_[ply_][0];
+        killer1 = ordering_.killers_[ply_][1];
+    }
     for (int i = 0; i < moves_.size(); ++i) {
         chess::Move move = moves_[i];
         if (has_best && move == previous_best_) {
             continue;
         }
         if (!is_quiet(board_, move)) {
+            continue;
+        }
+        if (move == killer0 || move == killer1) {
             continue;
         }
         move.setScore(static_cast<std::int16_t>(ordering_.history_[side][move.from().index()][move.to().index()]));
@@ -85,13 +120,29 @@ std::optional<chess::Move> MoveOrdering::Picker::next() {
         if (loud_index_ < loud_.size()) {
             move = loud_[loud_index_++];
         } else {
-            if (!is_quiet_sorted_) {
-                score_quiet();
-                sort(quiet_);
-                is_quiet_sorted_ = true;
+            while (!move && killer_index_ < 2) {
+                chess::Move killer = chess::Move::NO_MOVE;
+                if (ply_ >= 0 && ply_ < max_killer_ply) {
+                    killer = ordering_.killers_[ply_][killer_index_];
+                }
+                const int slot = killer_index_++;
+                if (!usable_killer(killer)) {
+                    continue;
+                }
+                if (slot == 1 && killer == ordering_.killers_[ply_][0]) {
+                    continue;
+                }
+                move = killer;
             }
-            if (quiet_index_ < quiet_.size()) {
-                move = quiet_[quiet_index_++];
+            if (!move) {
+                if (!is_quiet_sorted_) {
+                    score_quiet();
+                    sort(quiet_);
+                    is_quiet_sorted_ = true;
+                }
+                if (quiet_index_ < quiet_.size()) {
+                    move = quiet_[quiet_index_++];
+                }
             }
         }
     }
@@ -121,12 +172,25 @@ void MoveOrdering::update(chess::Color side, chess::Move move, int bonus) {
     entry = std::clamp(entry, -history_max, history_max);
 }
 
-void MoveOrdering::record_cutoff(const chess::Board& board, const Picker& picker, int depth) {
+void MoveOrdering::store_killer(int ply, chess::Move cutoff) {
+    if (ply < 0 || ply >= max_killer_ply) {
+        return;
+    }
+    if (killers_[ply][0] == cutoff) {
+        return;
+    }
+    killers_[ply][1] = killers_[ply][0];
+    killers_[ply][0] = cutoff;
+}
+
+void MoveOrdering::record_cutoff(const chess::Board& board, const Picker& picker, int depth, int ply) {
     const int cutoff_index = picker.tried_.size() - 1;
     const chess::Move cutoff = picker.tried_[cutoff_index];
     if (!is_quiet(board, cutoff)) {
         return;
     }
+
+    store_killer(ply, cutoff);
 
     const int bonus = depth * depth;
     update(board.sideToMove(), cutoff, bonus);
