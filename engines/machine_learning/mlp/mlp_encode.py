@@ -14,8 +14,8 @@ from engines.machine_learning.util.convert_fen import encode_batch
 DATA = Path(__file__).resolve().parent / "data" / "lichess-stockfish-normalized"
 ds = load_from_disk(DATA)["train"]
 
-# Select extra positions so thats its roughly 1M after filtering
-ds = ds.shuffle(seed=42).select(range(1_220_000))
+# Select extra positions so that it is roughly 4M after filtering
+ds = ds.shuffle(seed=42).select(range(4_880_000))
 ds = ds.filter(lambda row: row["mate"] is None and row["cp"] is not None and row["depth"] >= 20)
 
 ds = ds.map(
@@ -43,5 +43,5 @@ torch.save(
         "X_train": X_train,
         "y_train": y_train,
     },
-    Path(__file__).resolve().parent / "train_shuffled_1m.pt",
+    Path(__file__).resolve().parent / "train_shuffled_4m.pt",
 )
