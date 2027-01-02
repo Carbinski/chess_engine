@@ -449,8 +449,10 @@ int Nike::quiescence(chess::Board& board, int alpha, int beta, int ply_from_root
     }
     if (path_draw) return 0;
 
-    if (const std::optional<int> tb_score = tablebase_.probe_wdl(board, ply_from_root)) {
-        return *tb_score;
+    if (tablebase_position) {
+        if (const std::optional<int> tb_score = tablebase_.probe_wdl(board, ply_from_root)) {
+            return *tb_score;
+        }
     }
 
     chess::Movelist moves;
