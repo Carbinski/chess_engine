@@ -464,6 +464,19 @@ int Nike::quiescence(chess::Board& board, int alpha, int beta, int ply_from_root
             return ply.best_eval;
         }
         chess::movegen::legalmoves<chess::movegen::MoveGenType::CAPTURE>(moves, board);
+        const chess::Rank promo_rank = white_to_move ? chess::Rank::RANK_7 : chess::Rank::RANK_2;
+        if (board.pieces(chess::PieceType::PAWN, board.sideToMove()) & chess::Bitboard(promo_rank)) {
+            chess::Movelist pawn_quiets;
+            chess::movegen::legalmoves<chess::movegen::MoveGenType::QUIET>(
+                pawn_quiets, board, chess::PieceGenType::PAWN);
+            for (int i = 0; i < pawn_quiets.size(); ++i) {
+                const chess::Move move = pawn_quiets[i];
+                if (move.typeOf() == chess::Move::PROMOTION &&
+                    move.promotionType() == chess::PieceType::QUEEN) {
+                    moves.add(move);
+                }
+            }
+        }
     }
 
     MoveOrdering::Picker picker = move_ordering_.pick(moves, chess::Move::NO_MOVE, board, ply_from_root);
