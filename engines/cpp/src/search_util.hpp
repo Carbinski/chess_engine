@@ -1,6 +1,7 @@
 #pragma once
 
 #include "evaluate.hpp"
+#include "tablebase.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -8,9 +9,15 @@
 
 inline constexpr int minimum_checkmate_score = checkmate_score - 100'000;
 inline constexpr int time_overhead_ms = 20;
+inline constexpr int max_search_depth = 128;
+inline constexpr int minimum_tablebase_score = tablebase_win_score / 2;
 
 inline bool is_mate_score(int eval) {
     return eval > minimum_checkmate_score || eval < -minimum_checkmate_score;
+}
+
+inline bool is_tablebase_score(int eval) {
+    return eval >= minimum_tablebase_score || eval <= -minimum_tablebase_score;
 }
 
 inline int with_mate_distance(int eval) {

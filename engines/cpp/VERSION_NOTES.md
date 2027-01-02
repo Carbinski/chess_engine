@@ -165,3 +165,9 @@ Late quiet moves are searched one or two plies shallower, then re-searched at fu
 At the same movetime against nike-v1, with OwnBook off, completed depth rose on the start position from 11 to 13 at 2 seconds and from 12 to 15 at 8 seconds, on the Ruy Lopez profiler position from 10 to 12 and from 11 to 13, and on Kiwipete from 11 to 12 at 8 seconds. Kiwipete stayed at depth 10 at 2 seconds. `lmr_searches` and `lmr_researches` were both greater than 0, and researches stayed below searches.
 
 Against nike-v1, 134/200 (+123 ± 41 over 200 games at 10+0.1).
+
+## nike-v3
+
+Iterative deepening stops on a decisive tablebase score, the same way it already stops on a mate score. Root search also stops at depth 128.
+
+A 6-piece ending stopped at depth 1 with score 19999. The shuffle from the nike-v2 match that had reached depth 183293 now stops at depth 128 with score 0 and still plays c8b8, using 868 nodes.

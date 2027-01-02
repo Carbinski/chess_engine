@@ -131,11 +131,13 @@ chess::Move Nike::select_move(
     std::optional<int> committed_eval;
     int depth_completed = 0;
     std::int64_t previous_elapsed_ms = 0;
-    for (int depth = 1; ; ++depth) {
+    for (int depth = 1; depth <= max_search_depth; ++depth) {
         int delta = aspiration_margin_;
         int alpha = -checkmate_score;
         int beta = checkmate_score;
-        const bool aspire = depth > 3 && committed_eval.has_value() && !is_mate_score(*committed_eval);
+        const bool decisive = committed_eval.has_value() &&
+            (is_mate_score(*committed_eval) || is_tablebase_score(*committed_eval));
+        const bool aspire = depth > 3 && committed_eval.has_value() && !decisive;
         if (aspire) {
             alpha = std::max(*committed_eval - delta, -checkmate_score);
             beta = std::min(*committed_eval + delta, checkmate_score);
@@ -179,7 +181,7 @@ chess::Move Nike::select_move(
         committed_eval = ply.best_eval;
         depth_completed = depth;
 
-        if (is_mate_score(ply.best_eval)) {
+        if (is_mate_score(ply.best_eval) || is_tablebase_score(ply.best_eval)) {
             break;
         }
 
