@@ -171,3 +171,7 @@ Against nike-v1, 134/200 (+123 ± 41 over 200 games at 10+0.1).
 Iterative deepening stops on a decisive tablebase score, the same way it already stops on a mate score. Root search also stops at depth 128.
 
 A 6-piece ending stopped at depth 1 with score 19999. The shuffle from the nike-v2 match that had reached depth 183293 now stops at depth 128 with score 0 and still plays c8b8, using 868 nodes.
+
+## nike-v4
+
+Quiescence probes a tablebase only when the position can be probed.
